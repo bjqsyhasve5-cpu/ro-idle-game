@@ -226,7 +226,7 @@
   .shop-cat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 4px; }
   .shop-cat-btn {
     border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.06);
-    color: #c8d6e5; border-radius: 9px; padding: 6px 4px; font-size: 11px; font-weight: 800; cursor: pointer;
+    color: #c8d6e5; border-radius: 9px; padding: 6px 2px; font-size: 10px; font-weight: 800; cursor: pointer; white-space: nowrap;
   }
   .shop-cat-btn.active {
     background: rgba(255,212,82,0.2); border-color: #ffd452; color: #ffe7a3;
@@ -1457,6 +1457,42 @@
     if (!arr || arr.includes('all')) return '全職業';
     const m = { sword: '劍士系', mage: '法師系', archer: '弓手系' };
     return arr.map(k => m[k] || k).join('／');
+  }
+  const MARKET_FEE_PCT = 0.10;
+  function calcMarketFee(price) {
+    const p = Math.max(1, Math.floor(Number(price) || 1));
+    return Math.max(1, Math.ceil(p * MARKET_FEE_PCT));
+  }
+  function getEquipSellPrice(it) {
+    if (!it) return 0;
+    if (typeof it.sellPrice === 'number' && it.sellPrice > 0) return it.sellPrice;
+    const hit = Object.values(RO_EQUIP_DB).find(d => d.name === it.name);
+    if (hit && hit.sellPrice) return hit.sellPrice;
+    return 25;
+  }
+  function ensureMarketState() {
+    if (!Array.isArray(state.marketMyListings)) state.marketMyListings = [];
+    if (!Array.isArray(state.marketListings) || state.marketListings.length === 0) {
+      rollMarketListings();
+    }
+  }
+  function rollMarketListings() {
+    const poolKeys = Object.keys(RO_EQUIP_DB).filter(k => (RO_EQUIP_DB[k].sellPrice || 0) >= 2500);
+    const picked = [];
+    for (let i = 0; i < 6 && poolKeys.length > 0; i++) {
+      const idx = Math.floor(Math.random() * poolKeys.length);
+      const key = poolKeys.splice(idx, 1)[0];
+      const tpl = RO_EQUIP_DB[key];
+      const ref = Math.random() < 0.35 ? (1 + Math.floor(Math.random() * 5)) : 0;
+      const baseDia = Math.max(5, Math.round((tpl.sellPrice / 2200) * (1 + ref * 0.25)));
+      picked.push({
+        uid: `mk_${Date.now()}_${i}_${Math.floor(Math.random()*999)}`,
+        item: { ...tpl, lv: 1, refine: ref, cards: [], uid: Date.now() + Math.random() },
+        price: baseDia,
+        seller: ['星光旅人','風語者','北境鐵匠','月影獵人','秘法學徒','晨曦騎士'][i % 6]
+      });
+    }
+    state.marketListings = picked;
   }
   function canEquipJob(item) {
     if (!item || !item.jobs || item.jobs.includes('all')) return true;
@@ -3252,7 +3288,7 @@
         } else {
           state.gearBag.forEach((it, idx) => {
             const card = document.createElement('div'); card.className = 'card';
-            card.innerHTML = `<div class="card-info"><div class="card-title">[${slotLbl[it.slot] || '裝'}] ${it.name}</div><div class="card-desc">${it.baseAtk ? `攻+${it.baseAtk} ` : ''}${it.baseHp ? `血+${it.baseHp} ` : ''}｜售價 ${it.sellPrice || 50}z</div></div><div style="display:flex;flex-direction:column;gap:4px;"><button class="action-btn" data-act="equip" style="padding:5px 9px;font-size:11px">穿戴</button><button class="action-btn secondary" data-act="sell" style="padding:4px 9px;font-size:10.5px">賣出</button></div>`;
+            card.innerHTML = `<div class="card-info"><div class="card-title">[${slotLbl[it.slot] || '裝'}] ${it.name}</div><div class="card-desc">${it.baseAtk ? `攻+${it.baseAtk} ` : ''}${it.baseHp ? `血+${it.baseHp} ` : ''}｜售價 ${fmt(getEquipSellPrice(it))} 星幣</div></div><div style="display:flex;flex-direction:column;gap:4px;"><button class="action-btn" data-act="equip" style="padding:5px 9px;font-size:11px">穿戴</button><button class="action-btn secondary" data-act="sell" style="padding:4px 9px;font-size:10.5px">賣出</button></div>`;
             card.querySelector('[data-act="equip"]').addEventListener('click', () => {
               sfx.unlock();
               if (!canEquipJob(it)) { showToast(`職業不符，無法穿戴（限：${jobLabel(it.jobs)}）`); return; }
@@ -3265,13 +3301,13 @@
                 else eqSlot = 'acc1';
               }
               const prev = state.gear[eqSlot];
-              state.gear[eqSlot] = { name: it.name, jobs: it.jobs || ['all'], lv: it.lv || 1, refine: it.refine || 0, baseAtk: it.baseAtk || 0, baseHp: it.baseHp || 0, baseDef: it.baseDef || 0, slots: it.slots !== undefined ? it.slots : (eqSlot === 'weapon' ? 2 : 1), cards: it.cards || [] };
+              state.gear[eqSlot] = { name: it.name, jobs: it.jobs || ['all'], lv: it.lv || 1, refine: it.refine || 0, baseAtk: it.baseAtk || 0, baseHp: it.baseHp || 0, baseDef: it.baseDef || 0, slots: it.slots !== undefined ? it.slots : (eqSlot === 'weapon' ? 2 : 1), cards: it.cards || [], sellPrice: getEquipSellPrice(it) };
               state.gearBag.splice(idx, 1);
-              if (prev && prev.name !== '無') state.gearBag.unshift({ slot: (eqSlot === 'acc1' || eqSlot === 'acc2') ? 'acc' : eqSlot, name: prev.name, jobs: prev.jobs || ['all'], lv: prev.lv || 1, refine: prev.refine || 0, baseAtk: prev.baseAtk || 0, baseHp: prev.baseHp || 0, baseDef: prev.baseDef || 0, slots: prev.slots !== undefined ? prev.slots : 1, cards: prev.cards || [], sellPrice: prev.sellPrice || 50, uid: Date.now() + Math.random() });
+              if (prev && prev.name !== '無') state.gearBag.unshift({ slot: (eqSlot === 'acc1' || eqSlot === 'acc2') ? 'acc' : eqSlot, name: prev.name, jobs: prev.jobs || ['all'], lv: prev.lv || 1, refine: prev.refine || 0, baseAtk: prev.baseAtk || 0, baseHp: prev.baseHp || 0, baseDef: prev.baseDef || 0, slots: prev.slots !== undefined ? prev.slots : 1, cards: prev.cards || [], sellPrice: getEquipSellPrice(prev), uid: Date.now() + Math.random() });
               sfx.enhance(true); showToast(`已穿戴：${it.name}`); saveState(); updateHud(); renderDrawer('bag');
             });
             card.querySelector('[data-act="sell"]').addEventListener('click', () => {
-              sfx.unlock(); state.gold += (it.sellPrice || 50); state.gearBag.splice(idx, 1);
+              sfx.unlock(); state.gold += getEquipSellPrice(it); state.gearBag.splice(idx, 1);
               sfx.coin(); showToast(`已賣出 ${it.name}`); saveState(); updateHud(); renderDrawer('bag');
             });
             body.appendChild(card);
@@ -3300,8 +3336,8 @@
 
       const row = document.createElement('div');
       row.className = 'shop-cat-row';
-      row.style.gridTemplateColumns = 'repeat(5, 1fr)';
-      [['tool','道具'],['weapon','武器'],['armor','防具'],['sell','賣戰利品'],['topup','💎儲值']].forEach(([k, lbl]) => {
+      row.style.gridTemplateColumns = 'repeat(6, 1fr)';
+      [['tool','道具'],['weapon','武器'],['armor','防具'],['market','⚖️交易'],['sell','賣出'],['topup','💎儲值']].forEach(([k, lbl]) => {
         const b = document.createElement('button');
         b.className = 'shop-cat-btn' + (cat === k ? ' active' : '');
         b.textContent = lbl;
@@ -3393,7 +3429,7 @@
             if (!canEquipJob(it)) { showToast(`職業不符（限：${jobLabel(it.jobs)}）`); return; }
             if (state.gold < it.price) return;
             state.gold -= it.price;
-            state.gear.weapon = { name: it.name, jobs: it.jobs || ['all'], lv: 1, refine: 0, baseAtk: it.atk, baseHp: 0, baseDef: 0, slots: it.slots !== undefined ? it.slots : 0, cards: [] };
+            state.gear.weapon = { name: it.name, jobs: it.jobs || ['all'], lv: 1, refine: 0, baseAtk: it.atk, baseHp: 0, baseDef: 0, slots: it.slots !== undefined ? it.slots : 0, cards: [], sellPrice: Math.floor(it.price / 2) };
             sfx.enhance(true); showToast(`已裝備：${it.name}`);
             saveState(); updateHud(); renderDrawer('shop');
           });
@@ -3422,12 +3458,128 @@
               else if (!state.gear.acc2 || state.gear.acc2.name === '無') targetSlot = 'acc2';
               else targetSlot = 'acc1';
             }
-            state.gear[targetSlot] = { name: it.name, jobs: it.jobs || ['all'], lv: 1, refine: 0, baseAtk: it.atk || 0, baseHp: it.hp || 0, baseDef: it.def || 0, slots: it.slots !== undefined ? it.slots : 0, cards: [] };
+            state.gear[targetSlot] = { name: it.name, jobs: it.jobs || ['all'], lv: 1, refine: 0, baseAtk: it.atk || 0, baseHp: it.hp || 0, baseDef: it.def || 0, slots: it.slots !== undefined ? it.slots : 0, cards: [], sellPrice: Math.floor(it.price / 2) };
             sfx.enhance(true); showToast(`已裝備：${it.name}`);
             saveState(); updateHud(); renderDrawer('shop');
           });
           body.appendChild(card);
         });
+      } else if (cat === 'market') {
+        ensureMarketState();
+        if (!window._mktSub) window._mktSub = 'browse';
+        const sub = window._mktSub;
+        const tip = document.createElement('div');
+        tip.style.cssText = 'font-size:10.5px;color:#7dd3fc;padding:0 2px;line-height:1.35;';
+        tip.textContent = '※ 星鑽交易所（單機預覽版，未來接後端可跨玩家即時交易）｜成交抽成 10%（最低 1 💎），下架不扣費。';
+        body.appendChild(tip);
+
+        const subRow = document.createElement('div');
+        subRow.className = 'shop-cat-row';
+        subRow.style.gridTemplateColumns = 'repeat(2, 1fr)';
+        [['browse','瀏覽購買'],['sell',`我的上架 (${state.marketMyListings.length})`]].forEach(([sk, sl]) => {
+          const sb = document.createElement('button');
+          sb.className = 'shop-cat-btn' + (sub === sk ? ' active' : '');
+          sb.textContent = sl;
+          sb.addEventListener('click', () => { window._mktSub = sk; renderDrawer('shop'); });
+          subRow.appendChild(sb);
+        });
+        body.appendChild(subRow);
+
+        if (sub === 'browse') {
+          const refBtn = document.createElement('button');
+          refBtn.className = 'action-btn secondary';
+          refBtn.style.cssText = 'width:100%;padding:6px;font-size:11px;';
+          refBtn.textContent = '🔄 刷新掛單清單';
+          refBtn.addEventListener('click', () => {
+            sfx.unlock(); rollMarketListings(); saveState(); renderDrawer('shop');
+          });
+          body.appendChild(refBtn);
+
+          state.marketListings.forEach((lst, lIdx) => {
+            const it = lst.item;
+            const canBuy = (state.diamonds || 0) >= lst.price && (state.gearBag || []).length < 24;
+            const c = document.createElement('div'); c.className = 'card';
+            const jobOk = canEquipJob(it);
+            c.innerHTML = `<div class="card-info"><div class="card-title">${it.refine ? `+${it.refine} ` : ''}${it.name}</div><div class="card-desc">賣家：${lst.seller}｜${it.baseAtk ? `攻+${it.baseAtk} ` : ''}${it.baseDef ? `防+${it.baseDef} ` : ''}${it.baseHp ? `血+${it.baseHp}` : ''}${jobOk ? '' : ' <span style="color:#f87171;">（職業不符）</span>'}</div></div><button class="action-btn" ${canBuy ? '' : 'disabled'}>購買<br><span style="font-size:10px">💎 ${lst.price}</span></button>`;
+            c.querySelector('button').addEventListener('click', () => {
+              sfx.unlock();
+              if ((state.diamonds || 0) < lst.price) { showToast('鑽石不足'); return; }
+              if (!Array.isArray(state.gearBag)) state.gearBag = [];
+              if (state.gearBag.length >= 24) { showToast('裝備背包已滿（上限 24）'); return; }
+              state.diamonds -= lst.price;
+              state.gearBag.unshift({ ...it, uid: Date.now() + Math.random() });
+              state.marketListings.splice(lIdx, 1);
+              sfx.enhance(true);
+              showToast(`💎 已購得【${it.name}】，已放入裝備背包`);
+              saveState(); updateHud(); renderDrawer('shop');
+            });
+            body.appendChild(c);
+          });
+        } else {
+          // Active user listings
+          if (state.marketMyListings.length > 0) {
+            state.marketMyListings.forEach((lst, mIdx) => {
+              const fee = calcMarketFee(lst.price);
+              const net = Math.max(0, lst.price - fee);
+              const c = document.createElement('div'); c.className = 'card';
+              c.innerHTML = `<div class="card-info"><div class="card-title">[上架中] ${lst.item.refine ? `+${lst.item.refine} ` : ''}${lst.item.name}</div><div class="card-desc">定價 💎${lst.price}｜抽成 10%（-${fee}）→ 實拿 <b style="color:#4ade80;">💎${net}</b></div></div><div style="display:flex;flex-direction:column;gap:4px;"><button class="action-btn" data-act="simSell" style="padding:4px 8px;font-size:10px;">模擬成交</button><button class="action-btn secondary" data-act="cancel" style="padding:4px 8px;font-size:10px;">下架領回</button></div>`;
+              c.querySelector('[data-act="simSell"]').addEventListener('click', () => {
+                sfx.unlock();
+                state.diamonds = (state.diamonds || 0) + net;
+                state.marketMyListings.splice(mIdx, 1);
+                sfx.levelup();
+                showToast(`💰 模擬成交！已扣除手續費 💎${fee}，實拿 💎${net}`);
+                saveState(); updateHud(); renderDrawer('shop');
+              });
+              c.querySelector('[data-act="cancel"]').addEventListener('click', () => {
+                sfx.unlock();
+                if (!Array.isArray(state.gearBag)) state.gearBag = [];
+                if (state.gearBag.length >= 24) { showToast('裝備背包已滿，無法領回'); return; }
+                state.gearBag.unshift({ ...lst.item, uid: Date.now() + Math.random() });
+                state.marketMyListings.splice(mIdx, 1);
+                sfx.coin(); showToast(`已下架並領回【${lst.item.name}】`);
+                saveState(); updateHud(); renderDrawer('shop');
+              });
+              body.appendChild(c);
+            });
+          }
+
+          // List gear from gearBag
+          const bagTitle = document.createElement('div');
+          bagTitle.style.cssText = 'font-size:11px;font-weight:800;color:#ffe7a3;padding:4px 2px 0;';
+          bagTitle.textContent = '選擇背包裝備上架（最低定價 💎2）：';
+          body.appendChild(bagTitle);
+          if (!Array.isArray(state.gearBag) || state.gearBag.length === 0) {
+            const em = document.createElement('div');
+            em.style.cssText = 'font-size:11px;color:#9db0c5;text-align:center;padding:8px;';
+            em.textContent = '目前裝備背包沒有可上架的裝備。';
+            body.appendChild(em);
+          } else {
+            state.gearBag.forEach((it, bIdx) => {
+              const defPrice = Math.max(2, Math.round((getEquipSellPrice(it) || 500) / 1000));
+              const c = document.createElement('div'); c.className = 'card';
+              c.innerHTML = `<div class="card-info"><div class="card-title">${it.refine ? `+${it.refine} ` : ''}${it.name}</div><div class="card-desc">手續費試算：<span class="fee-preview">定價 💎${defPrice} → 扣 💎${calcMarketFee(defPrice)} → 實拿 💎${defPrice - calcMarketFee(defPrice)}</span></div></div><div style="display:flex;gap:4px;align-items:center;"><input type="number" class="qty-input" min="2" max="99999" value="${defPrice}" style="width:52px;" /><button class="action-btn" style="padding:5px 8px;font-size:10.5px;">上架</button></div>`;
+              const inp = c.querySelector('input');
+              const preview = c.querySelector('.fee-preview');
+              inp.addEventListener('input', () => {
+                const p = Math.max(2, Math.floor(Number(inp.value) || 2));
+                const f = calcMarketFee(p);
+                preview.textContent = `定價 💎${p} → 扣 💎${f} → 實拿 💎${p - f}`;
+              });
+              c.querySelector('button').addEventListener('click', () => {
+                sfx.unlock();
+                const p = Math.max(2, Math.min(99999, Math.floor(Number(inp.value) || 2)));
+                const itemCopy = { ...it, sellPrice: getEquipSellPrice(it) };
+                state.gearBag.splice(bIdx, 1);
+                state.marketMyListings.unshift({ uid: `my_${Date.now()}_${Math.random()}`, item: itemCopy, price: p });
+                sfx.coin();
+                showToast(`已上架【${it.name}】定價 💎${p}（成交抽 10% 扣 💎${calcMarketFee(p)}）`);
+                saveState(); updateHud(); renderDrawer('shop');
+              });
+              body.appendChild(c);
+            });
+          }
+        }
       } else if (cat === 'topup') {
         const c = document.createElement('div');
         c.className = 'card';
