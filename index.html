@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-27-v1">
+<meta name="game-version" content="2026-12-28-v4">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -1109,6 +1109,13 @@
     39716, 43088, 52417, 62495, 78160, 84175, 90404, 107611, 125915, 153941,
     191781, 204351, 248352, 286212, 386371, 409795, 482092, 509596, 519787
   ];
+  // Dedicated 2nd-class Job Lv.1->50 EXP curve (~8x steeper than 1st class so Job 50 paces with Base 99)
+  function getJobExpNeed(jobLv, isAdv) {
+    const idx = Math.max(1, Math.min(RO_JOB_EXP.length - 1, jobLv || 1));
+    const base = RO_JOB_EXP[idx] || 519787;
+    if (!isAdv) return base;
+    return Math.floor(base * (4 + (idx / 50) * 6)); // 4x at Job 1 -> 10x at Job 50 (~32M total)
+  }
 
   // Authentic 星境 Monster Database
   const RO_MOBS = {
@@ -1953,13 +1960,33 @@
     if (e.hp <= 0) { if (hero.targetId === e.id) hero.targetId = null; onEnemyKilled(e); }
   }
 
+  // Progressive 3-month leveling pace curve (keeps Lv.1-20 snappy, stretches endgame to ~3 months)
+  function getBaseExpPaceDiv(lv) {
+    if (lv < 20) return 1.0;
+    if (lv < 40) return 6.0;
+    if (lv < 60) return 18.0;
+    if (lv < 80) return 38.0;
+    return 52.0;
+  }
+  function getJobExpPaceDiv(jlv, isAdv) {
+    if (!isAdv) {
+      if (jlv < 15) return 1.0;
+      if (jlv < 30) return 4.0;
+      return 10.0;
+    }
+    if (jlv < 15) return 25.0;
+    if (jlv < 30) return 55.0;
+    if (jlv < 40) return 95.0;
+    return 140.0;
+  }
+
   function onEnemyKilled(e) {
     const map = MAPS[state.mapIdx] || MAPS[0];
     effects.push({ type: 'puff', x: e.x, y: e.y, life: 0, maxLife: 0.42, r: e.r * 1.45 });
     const db = RO_MOBS[e.kind] || RO_MOBS.slime;
     const baseEx = e.isBoss ? db.baseExp * 8 : (e.baseExp || db.baseExp);
     const jobEx = e.isBoss ? db.jobExp * 8 : (e.jobExp || db.jobExp);
-    state.exp += baseEx; state.jobExp += jobEx; state.totalKills += 1;
+    state.exp += Math.max(1, Math.floor(baseEx / getBaseExpPaceDiv(state.lv))); state.jobExp += Math.max(1, Math.floor(jobEx / getJobExpPaceDiv(state.jobLv, state.advJob))); state.totalKills += 1;
     // Authentic 星境: earn 星幣 by selling monster loot drops!
     if (!state.loot) state.loot = {};
     const drops = RO_MOB_DROPS[e.kind] || [];
@@ -2032,7 +2059,7 @@
       state.jobExp -= state.jobExpNeed;
       state.jobLv += 1;
       state.skillPoints = (state.skillPoints || 0) + 1;
-      state.jobExpNeed = RO_JOB_EXP[Math.min(RO_JOB_EXP.length - 1, state.jobLv)] || 519787;
+      state.jobExpNeed = getJobExpNeed(state.jobLv, state.advJob);
       addFloater(hero.x, hero.y - 52, `JOB LV.${state.jobLv}! +1技能點`, false, '#fde047');
       if (state.jobLv === 40 && !state.advJob) showToast('🎉 Job Lv.40 達成！可選擇直接二轉，或練滿 50 拿滿技能點');
       if (openTab === 'stats' || openTab === 'skills') renderDrawer(openTab);
@@ -3166,7 +3193,7 @@
         jobRow.querySelector('button').addEventListener('click', () => {
           sfx.unlock(); sfx.levelup();
           const bonusPts = state.jobLv >= 50 ? 10 : 0;
-          state.advJob = true; state.jobLv = 1; state.jobExp = 0; state.jobExpNeed = RO_JOB_EXP[1];
+          state.advJob = true; state.jobLv = 1; state.jobExp = 0; state.jobExpNeed = getJobExpNeed(1, true);
           state.statPoints += 8; state.skillPoints = (state.skillPoints || 0) + bonusPts;
           hero.auraTimer = 2.0;
           showToast(`👑 轉職為 ${advName}！${bonusPts ? 'Job 50 額外 +10 技能點！' : '已解鎖二轉加成'}`);
@@ -4297,7 +4324,7 @@
         `;
         rc.querySelector('button').addEventListener('click', () => {
           sfx.unlock();
-          state.exp += offlineReward.baseExp; state.jobExp += offlineReward.jobExp;
+          state.exp += Math.max(1, Math.floor(offlineReward.baseExp / getBaseExpPaceDiv(state.lv))); state.jobExp += Math.max(1, Math.floor(offlineReward.jobExp / getJobExpPaceDiv(state.jobLv, state.advJob)));
           if (!state.loot) state.loot = {};
           state.loot[offlineReward.lootId] = (state.loot[offlineReward.lootId] || 0) + offlineReward.kills;
           offlineReward = null;
@@ -4608,7 +4635,7 @@
   window.addEventListener('beforeunload', saveState);
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = '2026-12-27-v1';
+  const GAME_VER = '2026-12-28-v4';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
