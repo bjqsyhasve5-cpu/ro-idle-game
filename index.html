@@ -3522,15 +3522,7 @@
               const fee = calcMarketFee(lst.price);
               const net = Math.max(0, lst.price - fee);
               const c = document.createElement('div'); c.className = 'card';
-              c.innerHTML = `<div class="card-info"><div class="card-title">[上架中] ${lst.item.refine ? `+${lst.item.refine} ` : ''}${lst.item.name}</div><div class="card-desc">定價 💎${lst.price}｜抽成 10%（-${fee}）→ 實拿 <b style="color:#4ade80;">💎${net}</b></div></div><div style="display:flex;flex-direction:column;gap:4px;"><button class="action-btn" data-act="simSell" style="padding:4px 8px;font-size:10px;">模擬成交</button><button class="action-btn secondary" data-act="cancel" style="padding:4px 8px;font-size:10px;">下架領回</button></div>`;
-              c.querySelector('[data-act="simSell"]').addEventListener('click', () => {
-                sfx.unlock();
-                state.diamonds = (state.diamonds || 0) + net;
-                state.marketMyListings.splice(mIdx, 1);
-                sfx.levelup();
-                showToast(`💰 模擬成交！已扣除手續費 💎${fee}，實拿 💎${net}`);
-                saveState(); updateHud(); renderDrawer('shop');
-              });
+              c.innerHTML = `<div class="card-info"><div class="card-title">[上架中] ${lst.item.refine ? `+${lst.item.refine} ` : ''}${lst.item.name}</div><div class="card-desc">定價 💎${lst.price}｜抽成 10%（-${fee}）→ 實拿 <b style="color:#4ade80;">💎${net}</b></div></div><button class="action-btn secondary" data-act="cancel" style="padding:5px 9px;font-size:10.5px;">下架領回</button>`;
               c.querySelector('[data-act="cancel"]').addEventListener('click', () => {
                 sfx.unlock();
                 if (!Array.isArray(state.gearBag)) state.gearBag = [];
