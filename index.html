@@ -1531,7 +1531,7 @@
         diamonds: state.diamonds || 0,
         gold: state.gold || 0,
         map_name: mapName,
-        save_json: state,
+        save_json: { ...state, _pos: { nx: +(hero.x / Math.max(1, W)).toFixed(3), ny: +(hero.y / Math.max(1, H)).toFixed(3), facing: hero.facing || 1, mapIdx: state.mapIdx } },
         last_seen: new Date().toISOString(),
         updated_at: new Date().toISOString()
       };
@@ -1580,6 +1580,87 @@
     if (diffSec < 3600) return { online: false, label: `⚪ ${Math.max(1, Math.floor(diffSec / 60))}分前` };
     if (diffSec < 86400) return { online: false, label: `⚪ ${Math.floor(diffSec / 3600)}小時前` };
     return { online: false, label: `⚪ ${Math.floor(diffSec / 86400)}天前` };
+  }
+
+  const sbTownPeers = {};
+  async function sbPollTownPeers() {
+    if (!gameStarted || state.mapIdx !== 0) return;
+    ensurePlayerIdentity();
+    try {
+      const cutoff = new Date(Date.now() - 90 * 1000).toISOString();
+      const rows = await sbFetch(`/players?select=id,nickname,job,adv_job,lv,map_name,last_seen,save_json&last_seen=gte.${encodeURIComponent(cutoff)}&limit=30`);
+      const seen = new Set();
+      (Array.isArray(rows) ? rows : []).forEach(r => {
+        if (!r || r.id === state.playerId) return;
+        const pos = r.save_json && r.save_json._pos;
+        const inTown = (pos && pos.mapIdx === 0) || (typeof r.map_name === 'string' && r.map_name.startsWith('星耀王都'));
+        if (!inTown) return;
+        seen.add(r.id);
+        const tx = Math.max(48, Math.min(W - 68, (pos && typeof pos.nx === 'number' ? pos.nx : 0.5) * W));
+        const ty = Math.max(150, Math.min(H - 82, (pos && typeof pos.ny === 'number' ? pos.ny : 0.58) * H));
+        const cur = sbTownPeers[r.id];
+        if (!cur) {
+          sbTownPeers[r.id] = {
+            id: r.id, nickname: r.nickname || '旅人', job: r.job || 'sword',
+            adv_job: !!r.adv_job, lv: r.lv || 1,
+            x: tx, y: ty, tx, ty, facing: (pos && pos.facing) || 1
+          };
+        } else {
+          cur.nickname = r.nickname || '旅人';
+          cur.job = r.job || 'sword';
+          cur.adv_job = !!r.adv_job;
+          cur.lv = r.lv || 1;
+          cur.tx = tx; cur.ty = ty;
+          if (pos && pos.facing) cur.facing = pos.facing;
+        }
+      });
+      Object.keys(sbTownPeers).forEach(k => { if (!seen.has(k)) delete sbTownPeers[k]; });
+    } catch (_) {}
+  }
+
+  function drawTownPeer(p, t) {
+    // Smooth interpolation toward latest synced town position
+    p.x += (p.tx - p.x) * 0.08;
+    p.y += (p.ty - p.y) * 0.08;
+    const job = JOBS[p.job] || JOBS.sword;
+    const img = IMGS[job.sprite] || null;
+    const bob = Math.sin(t * 3.2 + (p.x * 0.05)) * 1.1;
+
+    ctx.save();
+    // Contact shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.34)';
+    ctx.beginPath(); ctx.ellipse(p.x, p.y - 2, 18, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Sprite
+    ctx.save();
+    ctx.translate(p.x, p.y + bob);
+    ctx.scale(p.facing < 0 ? -1 : 1, 1);
+    if (img && img.complete && img.naturalWidth > 0) {
+      const h = 56;
+      const w = h * (img.naturalWidth / img.naturalHeight);
+      ctx.drawImage(img, -w / 2, -h, w, h);
+    } else {
+      ctx.fillStyle = '#60a5fa';
+      ctx.beginPath(); ctx.arc(0, -24, 14, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+
+    // Nameplate (green dot + Lv + nickname)
+    const jTag = p.adv_job ? ({ sword:'騎士', mage:'巫師', archer:'獵人' }[p.job] || '') : job.name;
+    const label = `Lv.${p.lv} ${p.nickname}`;
+    ctx.font = 'bold 10.5px sans-serif';
+    ctx.textAlign = 'center';
+    const tw = ctx.measureText(label).width;
+    const px = p.x, py = p.y - 63 + bob;
+    ctx.fillStyle = 'rgba(10, 14, 22, 0.72)';
+    ctx.beginPath();
+    ctx.roundRect(px - tw / 2 - 11, py - 11, tw + 20, 15, 7);
+    ctx.fill();
+    ctx.fillStyle = '#4ade80';
+    ctx.beginPath(); ctx.arc(px - tw / 2 - 4, py - 3.5, 2.8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillText(label, px + 3, py);
+    ctx.restore();
   }
 
   const MARKET_FEE_PCT = 0.10;
@@ -2826,6 +2907,11 @@
     }
 
     const list = enemies.map(e => ({ y: e.y, fn: () => drawEnemy(e, t) }));
+    if (state.mapIdx === 0) {
+      Object.values(sbTownPeers).forEach(p => {
+        list.push({ y: p.y, fn: () => drawTownPeer(p, t) });
+      });
+    }
     list.push({ y: hero.y, fn: () => drawHero(t) });
     list.sort((a, b) => a.y - b.y);
     for (const item of list) item.fn();
@@ -3864,8 +3950,25 @@
       } else {
         if (!Array.isArray(eq.cards)) eq.cards = [];
         const maxS = eq.slots !== undefined ? eq.slots : (slotKey === 'weapon' ? 2 : 1);
+        const refLv = eq.refine || 0;
+        const refAtk = slotKey === 'weapon' ? refLv * 2 : 0;
+        const refDef = (slotKey !== 'weapon' && slotKey !== 'acc1' && slotKey !== 'acc2' && slotKey !== 'headMid' && slotKey !== 'headLow') ? refLv * 1 : 0;
+        const statParts = [];
+        if ((eq.baseAtk || 0) + refAtk > 0) statParts.push(`攻擊 +${(eq.baseAtk || 0) + refAtk}${refAtk ? `（含精煉+${refAtk}）` : ''}`);
+        if ((eq.baseDef || 0) + refDef > 0) statParts.push(`防禦 +${(eq.baseDef || 0) + refDef}${refDef ? `（含精煉+${refDef}）` : ''}`);
+        if ((eq.baseHp || 0) > 0) statParts.push(`最大 HP +${eq.baseHp}`);
         const curInfo = document.createElement('div'); curInfo.className = 'card';
-        curInfo.innerHTML = `<div class="card-info"><div class="card-title">${eq.refine ? `+${eq.refine} ` : ''}${eq.name}</div><div class="card-desc">卡洞：${eq.cards.length} / ${maxS}｜已插卡片：${eq.cards.length ? eq.cards.join('、') : '無'}</div></div>`;
+        curInfo.innerHTML = `<div class="card-info"><div class="card-title">${refLv ? `<span style="color:#ffd452;">+${refLv}</span> ` : ''}${eq.name}</div><div class="card-desc">${statParts.length ? statParts.join('｜') : '無基礎屬性加成'}<br>卡洞：${eq.cards.length} / ${maxS}｜限：${jobLabel(eq.jobs)}｜售價 ${fmt(getEquipSellPrice(eq))} 星幣<br>已插卡片：${eq.cards.length ? eq.cards.join('、') : '無'}</div></div><button class="action-btn secondary" style="padding:5px 9px;font-size:10.5px;">卸下</button>`;
+        curInfo.querySelector('button').addEventListener('click', () => {
+          sfx.unlock();
+          if (!Array.isArray(state.gearBag)) state.gearBag = [];
+          if (state.gearBag.length >= 24) { showToast('裝備背包已滿（上限 24），無法卸下'); return; }
+          const bagSlot = (slotKey === 'acc1' || slotKey === 'acc2') ? 'acc' : slotKey;
+          state.gearBag.unshift({ slot: bagSlot, name: eq.name, jobs: eq.jobs || ['all'], lv: eq.lv || 1, refine: eq.refine || 0, baseAtk: eq.baseAtk || 0, baseHp: eq.baseHp || 0, baseDef: eq.baseDef || 0, slots: maxS, cards: [...eq.cards], sellPrice: getEquipSellPrice(eq), uid: Date.now() + Math.random() });
+          state.gear[slotKey] = { name: '無', lv: 1, refine: 0, baseAtk: 0, baseHp: 0, baseDef: 0, slots: 0, cards: [] };
+          sfx.coin(); showToast(`已卸下【${eq.name}】回背包`);
+          saveState(); updateHud(); renderDrawer('bag');
+        });
         body.appendChild(curInfo);
 
         if (eq.cards.length > 0) {
@@ -4436,6 +4539,12 @@
   window.addEventListener('pagehide', saveState);
   window.addEventListener('beforeunload', saveState);
   setInterval(() => { if (gameStarted) sbSyncPlayer(); }, 25000);
+  setInterval(() => {
+    if (gameStarted && state.mapIdx === 0) {
+      sbSyncPlayer();
+      sbPollTownPeers();
+    }
+  }, 4500);
   setTimeout(() => { if (gameStarted) sbSyncPlayer(); }, 2500);
 
   function loop(ts) {
