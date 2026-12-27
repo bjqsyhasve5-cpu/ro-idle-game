@@ -3230,6 +3230,7 @@
       warn.textContent = '鐵匠鋪精煉：可精煉「頭上／武器／盾牌／鎧甲／披肩／鞋子」（頭中／頭下／飾品不可精煉）。超過安定值失敗會爆裝損毀！';
       body.appendChild(warn);
 
+      if (!window._refMode) window._refMode = 'equipped';
       const refDefs = [
         { slot: 'headTop', label: '頭上', matKey: 'elunium', matName: '鋁',   fee: 2000, safe: 4, rates: REFINE_RATE_AR, bonus: '+1 DEF/級' },
         { slot: 'weapon',  label: '武器', matKey: 'phracon', matName: '金屬', fee: 50,   safe: 7, rates: REFINE_RATE_W1, bonus: '+2 ATK/級' },
@@ -3238,7 +3239,58 @@
         { slot: 'garment', label: '披肩', matKey: 'elunium', matName: '鋁',   fee: 2000, safe: 4, rates: REFINE_RATE_AR, bonus: '+1 DEF/級' },
         { slot: 'shoes',   label: '鞋子', matKey: 'elunium', matName: '鋁',   fee: 2000, safe: 4, rates: REFINE_RATE_AR, bonus: '+1 DEF/級' }
       ];
-      refDefs.forEach(cfg => {
+      const defBySlot = {};
+      refDefs.forEach(d => { defBySlot[d.slot] = d; });
+      const bagRefList = (Array.isArray(state.gearBag) ? state.gearBag : [])
+        .map((it, idx) => ({ it, idx, cfg: defBySlot[it.slot] }))
+        .filter(x => !!x.cfg);
+
+      const modeRow = document.createElement('div');
+      modeRow.className = 'shop-cat-row';
+      modeRow.style.gridTemplateColumns = 'repeat(2, 1fr)';
+      [['equipped', '身上裝備'], ['bag', `背包未穿戴 (${bagRefList.length})`]].forEach(([mk, ml]) => {
+        const mb = document.createElement('button');
+        mb.className = 'shop-cat-btn' + (window._refMode === mk ? ' active' : '');
+        mb.textContent = ml;
+        mb.addEventListener('click', () => { window._refMode = mk; renderDrawer('gear'); });
+        modeRow.appendChild(mb);
+      });
+      body.appendChild(modeRow);
+
+      if (window._refMode === 'bag') {
+        if (bagRefList.length === 0) {
+          const em = document.createElement('div');
+          em.style.cssText = 'font-size:11.5px;color:#9aa7b8;text-align:center;padding:16px;';
+          em.textContent = '背包中目前沒有可精煉的未穿戴裝備（頭中／頭下／飾品不可精煉）。';
+          body.appendChild(em);
+        } else {
+          bagRefList.forEach(({ it, idx, cfg }) => {
+            const curLv = Math.max(0, Math.min(10, it.refine || 0));
+            const rate = curLv < 10 ? cfg.rates[curLv] : 0;
+            const can = curLv < 10 && (state[cfg.matKey] || 0) >= 1 && state.gold >= cfg.fee;
+            const card = document.createElement('div'); card.className = 'card';
+            card.innerHTML = `<div class="card-info"><div class="card-title">[${cfg.label}] ${curLv ? `<span style="color:#ffd452;">+${curLv}</span> ` : ''}${it.name}</div><div class="card-desc">成功率 <b style="color:${rate===100?'#7dff9b':'#ff9ea9'}">${rate}%</b>｜安定 +${cfg.safe}｜${cfg.bonus}</div></div><button class="action-btn" ${can ? '' : 'disabled'}>${curLv>=10?'已滿':'精煉'}<br><span style="font-size:10px">${cfg.matName}1+${cfg.fee}z</span></button>`;
+            if (curLv < 10) {
+              card.querySelector('button').addEventListener('click', () => {
+                sfx.unlock(); if (!can) return;
+                state[cfg.matKey] -= 1; state.gold -= cfg.fee;
+                const ok = Math.random() * 100 < rate;
+                if (ok) {
+                  it.refine = curLv + 1; it.lv = (it.lv || 1) + 1;
+                  sfx.enhance(true); showToast(`✨ 精煉成功！+${it.refine} ${it.name}`);
+                } else {
+                  const brokenName = it.name;
+                  state.gearBag.splice(idx, 1);
+                  showToast(`💥 精煉失敗！背包的 ${brokenName} 已爆裝消失！`);
+                  sfx.enhance(false);
+                }
+                saveState(); updateHud(); renderDrawer('gear');
+              });
+            }
+            body.appendChild(card);
+          });
+        }
+      } else refDefs.forEach(cfg => {
         const g = state.gear[cfg.slot];
         if (!g || g.name === '無') {
           const empty = document.createElement('div'); empty.className = 'card';
@@ -3285,41 +3337,6 @@
       info.textContent = '被動技即時生效、輔助技自動施放；含前置技能與二轉限定技。';
       body.appendChild(info);
 
-      const resetSkCard = document.createElement('div');
-      resetSkCard.className = 'card';
-      const spentSk = Object.values(state.skills || {}).reduce((acc, v) => acc + Math.max(0, Number(v) || 0), 0);
-      const canResetSk = (state.diamonds || 0) >= 10 && spentSk > 0;
-      resetSkCard.innerHTML = `<div class="card-info"><div class="card-title">💎 重置所有技能</div><div class="card-desc">清空已學技能並退還全部 ${spentSk} 點技能點數（需要 10 鑽石，目前：${state.diamonds || 0}）</div></div><button class="action-btn" ${canResetSk ? '' : 'disabled'}>重置<br><span style="font-size:10px">💎 10</span></button>`;
-      resetSkCard.querySelector('button').addEventListener('click', () => {
-        sfx.unlock();
-        if (spentSk <= 0) { showToast('目前沒有可重置的已學習技能'); return; }
-        if ((state.diamonds || 0) < 10) { showToast('鑽石不足！請至商店「儲值」購買'); return; }
-        let refund = 0;
-        Object.keys(state.skills || {}).forEach(k => {
-          const v = Math.max(0, Number(state.skills[k]) || 0);
-          refund += v;
-          state.skills[k] = 0;
-        });
-        state.burstLearned = false;
-        state.diamonds -= 10;
-        state.skillPoints = (state.skillPoints || 0) + refund;
-        if (Array.isArray(state.hotbar)) {
-          state.hotbar = state.hotbar.map(h => (h && h.kind === 'skill') ? null : h);
-        }
-        hero.endureTimer = 0;
-        hero.safetyHits = 0;
-        hero.safetyTimer = 0;
-        hero.concTimer = 0;
-        hero.magnumBuffTimer = 0;
-        hero.pendingCast = null;
-        hero.castBar = 0;
-        const ns = getStats(); hero.maxHp = ns.maxHp; hero.maxSp = ns.maxSp;
-        hero.hp = Math.min(hero.hp, hero.maxHp); hero.sp = Math.min(hero.sp, hero.maxSp);
-        sfx.levelup();
-        showToast(`✨ 技能已重置！退還 ${refund} 點技能點數`);
-        saveState(); updateHud(); renderDrawer('skills');
-      });
-      body.appendChild(resetSkCard);
 
       tree.forEach(node => {
         const lv = state.skills[node.id] || 0;
@@ -3378,6 +3395,42 @@
         }
         body.appendChild(card);
       });
+
+      const resetSkCard = document.createElement('div');
+      resetSkCard.className = 'card';
+      const spentSk = Object.values(state.skills || {}).reduce((acc, v) => acc + Math.max(0, Number(v) || 0), 0);
+      const canResetSk = (state.diamonds || 0) >= 10 && spentSk > 0;
+      resetSkCard.innerHTML = `<div class="card-info"><div class="card-title">💎 重置所有技能</div><div class="card-desc">清空已學技能並退還全部 ${spentSk} 點技能點數（需要 10 鑽石，目前：${state.diamonds || 0}）</div></div><button class="action-btn" ${canResetSk ? '' : 'disabled'}>重置<br><span style="font-size:10px">💎 10</span></button>`;
+      resetSkCard.querySelector('button').addEventListener('click', () => {
+        sfx.unlock();
+        if (spentSk <= 0) { showToast('目前沒有可重置的已學習技能'); return; }
+        if ((state.diamonds || 0) < 10) { showToast('鑽石不足！請至商店「儲值」購買'); return; }
+        let refund = 0;
+        Object.keys(state.skills || {}).forEach(k => {
+          const v = Math.max(0, Number(state.skills[k]) || 0);
+          refund += v;
+          state.skills[k] = 0;
+        });
+        state.burstLearned = false;
+        state.diamonds -= 10;
+        state.skillPoints = (state.skillPoints || 0) + refund;
+        if (Array.isArray(state.hotbar)) {
+          state.hotbar = state.hotbar.map(h => (h && h.kind === 'skill') ? null : h);
+        }
+        hero.endureTimer = 0;
+        hero.safetyHits = 0;
+        hero.safetyTimer = 0;
+        hero.concTimer = 0;
+        hero.magnumBuffTimer = 0;
+        hero.pendingCast = null;
+        hero.castBar = 0;
+        const ns = getStats(); hero.maxHp = ns.maxHp; hero.maxSp = ns.maxSp;
+        hero.hp = Math.min(hero.hp, hero.maxHp); hero.sp = Math.min(hero.sp, hero.maxSp);
+        sfx.levelup();
+        showToast(`✨ 技能已重置！退還 ${refund} 點技能點數`);
+        saveState(); updateHud(); renderDrawer('skills');
+      });
+      body.appendChild(resetSkCard);
     } else if (tab === 'bag') {
       if (!window._bagCat) window._bagCat = 'equip';
       const bcat = window._bagCat;
