@@ -296,7 +296,7 @@
     box-shadow: 0 0 8px rgba(255,91,110,0.85);
   }
   .stats-strip {
-    display: flex; align-items: center; gap: 6px; padding: 0 2px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 0 2px;
     font-size: 11px; font-weight: 700;
   }
   .stat-chip {
@@ -736,7 +736,7 @@
           <div class="stat-chip" style="color:#7dd3fc;">💎 <span id="hudDia">0</span></div>
           <div class="stat-chip atk">⚔️ <span id="hudAtk">0</span></div>
           <button class="boss-btn waiting" id="btnBossChallenge">Boss 0/10</button>
-          <button class="stat-chip" id="btnRankQuick" style="color:#fde68a;border:1px solid rgba(253,224,71,0.5);cursor:pointer;pointer-events:auto;" title="真實玩家排行榜">🏆 排行</button>
+          <button class="hud-pill-btn" id="btnRankQuick" style="height:24px;padding:0 8px;font-size:10.5px;background:linear-gradient(135deg,rgba(146,64,14,0.92),rgba(202,138,4,0.92));border-color:rgba(253,224,71,0.85);pointer-events:auto;" title="真實玩家排行榜">🏆 排行</button>
         </div>
       </div>
 
@@ -1502,9 +1502,8 @@
   async function sbFetch(path, opts = {}) {
     const headers = Object.assign({
       'apikey': SB_KEY,
-      'Authorization': `Bearer ${SB_KEY}`,
       'Content-Type': 'application/json'
-    }, opts.headers || {});
+    }, SB_KEY.startsWith('eyJ') ? { 'Authorization': `Bearer ${SB_KEY}` } : {}, opts.headers || {});
     const res = await fetch(`${SB_URL}${path}`, { ...opts, headers });
     if (!res.ok) {
       const txt = await res.text().catch(() => '');
