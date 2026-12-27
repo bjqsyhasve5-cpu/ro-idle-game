@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="game-version" content="2026-12-27-v1">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -137,6 +138,17 @@
   }
   .cs-start-btn:active { transform: scale(0.97); }
   .cs-warn { font-size: 10.5px; text-align: center; color: #ffbe86; }
+
+  .upd-banner {
+    display: none; pointer-events: auto; align-self: center;
+    background: linear-gradient(135deg, rgba(161,98,7,0.95), rgba(202,138,4,0.95));
+    border: 1.5px solid #fef08a; border-radius: 999px;
+    color: #fffbeb; font-size: 11px; font-weight: 900;
+    padding: 5px 12px; cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+  }
+  .upd-banner.show { display: inline-flex; align-items: center; gap: 5px; }
+  .upd-banner:active { transform: scale(0.95); }
 
   /* Buff Status Bar (Skills & Items Countdown) */
   .buff-bar {
@@ -741,6 +753,7 @@
       </div>
 
       <div class="buff-bar" id="buffBar" aria-label="狀態欄"></div>
+      <button class="upd-banner" id="btnUpdBanner">🔄 發現新版本！點此立即更新（進度保留）</button>
 
       <div class="boss-banner" id="bossBanner">
         <div class="boss-name">
@@ -2012,6 +2025,7 @@
       addFloater(hero.x, hero.y - 38, state.lv >= 99 ? 'MAX LV.99!' : 'BASE LV UP!', true, '#ffe766');
       if (state.lv >= 99) showToast('🎉 恭喜達成滿等 Base Lv.99！');
       sfx.levelup();
+      if (openTab === 'stats') renderDrawer('stats');
       saveState();
     }
     while (state.jobExp >= state.jobExpNeed && state.jobLv < 50) {
@@ -2021,6 +2035,7 @@
       state.jobExpNeed = RO_JOB_EXP[Math.min(RO_JOB_EXP.length - 1, state.jobLv)] || 519787;
       addFloater(hero.x, hero.y - 52, `JOB LV.${state.jobLv}! +1技能點`, false, '#fde047');
       if (state.jobLv === 40 && !state.advJob) showToast('🎉 Job Lv.40 達成！可選擇直接二轉，或練滿 50 拿滿技能點');
+      if (openTab === 'stats' || openTab === 'skills') renderDrawer(openTab);
       saveState();
     }
   }
@@ -4591,6 +4606,35 @@
   });
   window.addEventListener('pagehide', saveState);
   window.addEventListener('beforeunload', saveState);
+
+  // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
+  const GAME_VER = '2026-12-27-v1';
+  let _updFound = false;
+  async function checkGameVersion() {
+    if (_updFound || !/^https?:/.test(location.protocol)) return;
+    try {
+      const res = await fetch(location.pathname + '?vcheck=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) return;
+      const html = await res.text();
+      const m = html.match(/<meta\s+name="game-version"\s+content="([^"]+)"/i);
+      if (m && m[1] && m[1] !== GAME_VER) {
+        _updFound = true;
+        const b = document.getElementById('btnUpdBanner');
+        if (b) b.classList.add('show');
+      }
+    } catch (_) {}
+  }
+  const _updBtn = document.getElementById('btnUpdBanner');
+  if (_updBtn) {
+    _updBtn.addEventListener('click', async () => {
+      _updBtn.textContent = '⏳ 正在存檔並更新…';
+      saveState();
+      try { await sbSyncPlayer(); } catch (_) {}
+      location.replace(location.pathname + '?v=' + Date.now());
+    });
+  }
+  setInterval(checkGameVersion, 60000);
+  setTimeout(checkGameVersion, 12000);
   setInterval(() => { if (gameStarted) sbSyncPlayer(); }, 25000);
   setInterval(() => {
     if (gameStarted && state.mapIdx === 0) {
