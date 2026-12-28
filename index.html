@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-28-v19">
+<meta name="game-version" content="2026-12-28-v21">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -254,6 +254,56 @@
     background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14);
     border-radius: 10px; padding: 7px 9px; font-size: 11px; font-weight: 800; color: #cfdbe8; cursor: pointer;
   }
+  /* Classic RO-style Square Inventory Grid */
+  .ro-inv-grid {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+    background: rgba(12, 18, 28, 0.72);
+    border: 1.5px solid rgba(107, 145, 186, 0.5);
+    border-radius: 12px; padding: 8px;
+  }
+  .ro-inv-cell {
+    position: relative; aspect-ratio: 1 / 1;
+    border-radius: 8px; padding: 3px;
+    background: linear-gradient(180deg, rgba(35, 50, 72, 0.75), rgba(18, 27, 40, 0.92));
+    border: 1.5px solid rgba(140, 178, 220, 0.35);
+    color: #f8fafc; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 20px; line-height: 1;
+    user-select: none; -webkit-tap-highlight-color: transparent;
+  }
+  .ro-inv-cell.empty {
+    background: rgba(15, 23, 35, 0.45);
+    border: 1px dashed rgba(148, 163, 184, 0.22);
+    cursor: default;
+  }
+  .ro-inv-cell.selected {
+    border-color: #ffd452;
+    box-shadow: 0 0 0 1px #ffd452, 0 0 12px rgba(255, 212, 82, 0.45);
+    background: linear-gradient(180deg, rgba(72, 60, 30, 0.85), rgba(30, 26, 18, 0.95));
+  }
+  .ro-inv-cell.cant-equip { opacity: 0.52; border-color: rgba(248, 113, 113, 0.45); }
+  .ro-inv-cell .c-ref {
+    position: absolute; top: 2px; left: 4px;
+    font-size: 9px; font-weight: 900; color: #ffd452;
+    text-shadow: 0 1px 2px #000;
+  }
+  .ro-inv-cell .c-qty {
+    position: absolute; bottom: 2px; right: 4px;
+    font-size: 9.5px; font-weight: 900; color: #e2e8f0;
+    text-shadow: 0 1px 2px #000;
+  }
+  .ro-inv-cell .c-name {
+    font-size: 8.5px; font-weight: 700; color: #cbd5e1;
+    margin-top: 2px; max-width: 100%; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap;
+  }
+  .ro-inv-detail {
+    background: linear-gradient(180deg, rgba(24, 34, 49, 0.95), rgba(14, 20, 30, 0.98));
+    border: 1.5px solid rgba(255, 212, 82, 0.55);
+    border-radius: 12px; padding: 9px 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+
   .ro-eq-grid {
     display: grid; grid-template-columns: 1fr 78px 1fr; gap: 6px; align-items: center;
     background: linear-gradient(180deg, #1b2738, #121a26);
@@ -860,6 +910,9 @@
         </div>
         <div class="drawer-body" id="drawerBody"></div>
       </div>
+    </div>
+    <div class="hb-pop-backdrop" id="eqPopBackdrop" style="z-index:70;">
+      <div class="hb-pop" id="eqPopCard" style="max-width:305px;gap:10px;"></div>
     </div>
     <div class="hb-pop-backdrop" id="hbPopBackdrop">
       <div class="hb-pop">
@@ -3763,37 +3816,44 @@
       body.appendChild(bagUtilRow);
 
       if (bcat === 'item') {
-        const hint = document.createElement('div');
-        hint.style.cssText = 'font-size:10.5px;color:#9db0c5;padding:0 2px;';
-        hint.textContent = '可直接拖拉至右側快捷欄，或點右側 ⚙️ 快捷設定綁定。';
-        body.appendChild(hint);
         const list = [
-          { id: 'redPot',  name: '紅色藥水', ico: '❤️', qty: state.potInv.redPot || 0 },
-          { id: 'oraPot',  name: '橙色藥水', ico: '🧡', qty: state.potInv.oraPot || 0 },
-          { id: 'yelPot',  name: '黃色藥水', ico: '💛', qty: state.potInv.yelPot || 0 },
-          { id: 'whtPot',  name: '白色藥水', ico: '🤍', qty: state.potInv.whtPot || 0 },
-          { id: 'concPot', name: '疾風藥水', ico: '⚡', qty: state.itemInv.concPot || 0 },
-          { id: 'awakPot', name: '狂速藥水', ico: '🔥', qty: state.itemInv.awakPot || 0 },
-          { id: 'flyWing', name: '瞬移卷軸', ico: '🦋', qty: state.itemInv.flyWing || 0 },
-          { id: 'bWing',   name: '回城卷軸', ico: '✨', qty: state.itemInv.bWing || 0 }
+          { id: 'redPot',  name: '紅色藥水', short: '紅水', ico: '❤️', desc: '回復 55 HP', qty: state.potInv.redPot || 0 },
+          { id: 'oraPot',  name: '橙色藥水', short: '橙水', ico: '🧡', desc: '回復 125 HP', qty: state.potInv.oraPot || 0 },
+          { id: 'yelPot',  name: '黃色藥水', short: '黃水', ico: '💛', desc: '回復 225 HP', qty: state.potInv.yelPot || 0 },
+          { id: 'whtPot',  name: '白色藥水', short: '白水', ico: '🤍', desc: '回復 380 HP', qty: state.potInv.whtPot || 0 },
+          { id: 'concPot', name: '疾風藥水', short: '疾風', ico: '⚡', desc: '30分鐘 攻速+10%', qty: state.itemInv.concPot || 0 },
+          { id: 'awakPot', name: '狂速藥水', short: '狂速', ico: '🔥', desc: '30分鐘 攻速+15%', qty: state.itemInv.awakPot || 0 },
+          { id: 'flyWing', name: '瞬移卷軸', short: '瞬移', ico: '🦋', desc: '隨機瞬移脫離怪群', qty: state.itemInv.flyWing || 0 },
+          { id: 'bWing',   name: '回城卷軸', short: '回城', ico: '✨', desc: '傳送返回星耀王都', qty: state.itemInv.bWing || 0 }
         ];
+        if (!window._selItemId) window._selItemId = list[0].id;
+        const grid = document.createElement('div'); grid.className = 'ro-inv-grid';
         list.forEach(it => {
-          const uc = document.createElement('div'); uc.className = 'card';
-          uc.draggable = true;
-          uc.addEventListener('dragstart', (ev) => {
-            ev.dataTransfer.setData('text/plain', JSON.stringify({ kind: 'item', id: it.id }));
-          });
-          const bi = (state.hotbar || []).findIndex(h => h && h.kind === 'item' && h.id === it.id);
-          uc.innerHTML = `<div class="card-info"><div class="card-title">${it.ico} ${it.name} ×${it.qty}</div></div><div style="display:flex;gap:4px;align-items:center;"><button class="hb-add-btn ${bi >= 0 ? 'bound' : ''}" data-act="hb">${bi >= 0 ? `✓ 快捷${bi + 1}` : '+快捷'}</button><button class="action-btn" data-act="use" style="padding:5px 10px;font-size:11px" ${it.qty > 0 ? '' : 'disabled'}>使用</button></div>`;
-          uc.querySelector('[data-act="use"]').addEventListener('click', () => {
-            sfx.unlock(); useHotbarItem(it.id); updateHud(); renderDrawer('bag');
-          });
-          uc.querySelector('[data-act="hb"]').addEventListener('click', (ev) => {
-            ev.stopPropagation(); sfx.unlock();
-            openHotbarQuickPick('item', it.id, `${it.ico} ${it.name}`, () => renderDrawer('bag'));
-          });
-          body.appendChild(uc);
+          const cell = document.createElement('button');
+          cell.className = 'ro-inv-cell' + (window._selItemId === it.id ? ' selected' : '');
+          if (it.qty <= 0) cell.style.opacity = '0.45';
+          cell.innerHTML = `<span>${it.ico}</span><span class="c-name">${it.short}</span><span class="c-qty">${it.qty}</span>`;
+          cell.addEventListener('click', () => { sfx.unlock(); window._selItemId = it.id; renderDrawer('bag'); });
+          grid.appendChild(cell);
         });
+        for (let k = list.length; k < 15; k++) {
+          const emp = document.createElement('div'); emp.className = 'ro-inv-cell empty';
+          grid.appendChild(emp);
+        }
+        body.appendChild(grid);
+
+        const sel = list.find(x => x.id === window._selItemId) || list[0];
+        const bi = (state.hotbar || []).findIndex(h => h && h.kind === 'item' && h.id === sel.id);
+        const det = document.createElement('div'); det.className = 'ro-inv-detail';
+        det.innerHTML = `<div class="card-info"><div class="card-title">${sel.ico} ${sel.name} ×${sel.qty}</div><div class="card-desc">${sel.desc}</div></div><div style="display:flex;gap:4px;align-items:center;"><button class="hb-add-btn ${bi >= 0 ? 'bound' : ''}" data-act="hb">${bi >= 0 ? `✓ 快捷${bi + 1}` : '+快捷'}</button><button class="action-btn" data-act="use" style="padding:6px 10px;font-size:11px" ${sel.qty > 0 ? '' : 'disabled'}>使用</button></div>`;
+        det.querySelector('[data-act="use"]').addEventListener('click', () => {
+          sfx.unlock(); useHotbarItem(sel.id); updateHud(); renderDrawer('bag');
+        });
+        det.querySelector('[data-act="hb"]').addEventListener('click', (ev) => {
+          ev.stopPropagation(); sfx.unlock();
+          openHotbarQuickPick('item', sel.id, `${sel.ico} ${sel.name}`, () => renderDrawer('bag'));
+        });
+        body.appendChild(det);
       } else if (bcat === 'equip') {
         const slotName = (k) => {
           const it = state.gear[k];
@@ -3833,38 +3893,63 @@
         body.appendChild(eqWin);
 
         const slotLbl = { headTop: '頭上', headMid: '頭中', headLow: '頭下', weapon: '武器', shield: '盾牌', armor: '鎧甲', garment: '披肩', shoes: '鞋子', acc: '飾品', acc1: '飾品1', acc2: '飾品2' };
+        const slotIco = { headTop: '🎩', headMid: '🕶️', headLow: '😷', weapon: '⚔️', shield: '🛡️', armor: '🥋', garment: '🧣', shoes: '👢', acc: '💍', acc1: '💍', acc2: '💍' };
+        const grid = document.createElement('div'); grid.className = 'ro-inv-grid';
+        const showSlots = Math.max(20, Math.ceil(state.gearBag.length / 5) * 5);
+        if (typeof window._selGearIdx !== 'number' || window._selGearIdx >= state.gearBag.length) {
+          window._selGearIdx = state.gearBag.length > 0 ? 0 : -1;
+        }
+        state.gearBag.forEach((it, idx) => {
+          const ok = canEquipJob(it);
+          const cell = document.createElement('button');
+          cell.className = 'ro-inv-cell' + (window._selGearIdx === idx ? ' selected' : '') + (ok ? '' : ' cant-equip');
+          const cCnt = Array.isArray(it.cards) ? it.cards.length : 0;
+          cell.innerHTML = `${it.refine ? `<span class="c-ref">+${it.refine}</span>` : ''}<span>${slotIco[it.slot] || '🎒'}</span><span class="c-name">${it.name.replace(/\s*\[\d+\]/,'').slice(0,4)}</span>${cCnt > 0 ? `<span class="c-qty" style="color:#7dd3fc;">◆${cCnt}</span>` : ''}`;
+          cell.addEventListener('click', () => { sfx.unlock(); window._selGearIdx = idx; renderDrawer('bag'); openEquipPopup(idx); });
+          grid.appendChild(cell);
+        });
+        for (let k = state.gearBag.length; k < showSlots; k++) {
+          const emp = document.createElement('div'); emp.className = 'ro-inv-cell empty';
+          grid.appendChild(emp);
+        }
+        body.appendChild(grid);
+
         if (state.gearBag.length === 0) {
           const em = document.createElement('div');
-          em.style.cssText = 'font-size:11.5px;color:#9aa7b8;text-align:center;padding:8px;';
-          em.textContent = '裝備背包目前為空（點上方裝備欄可開啟插卡介面）。';
+          em.style.cssText = 'font-size:11px;color:#9aa7b8;text-align:center;padding:4px;';
+          em.textContent = '裝備背包目前為空（點上方身上裝備欄可查看數值與插卡）。';
           body.appendChild(em);
-        } else {
-          state.gearBag.forEach((it, idx) => {
-            const card = document.createElement('div'); card.className = 'card';
-            card.innerHTML = `<div class="card-info"><div class="card-title">[${slotLbl[it.slot] || '裝'}] ${it.refine ? `<span style="color:#ffd452;">+${it.refine}</span> ` : ''}${it.name}</div><div class="card-desc">${it.baseAtk ? `攻+${it.baseAtk} ` : ''}${it.baseHp ? `血+${it.baseHp} ` : ''}｜售價 ${fmt(getEquipSellPrice(it))} 星幣</div></div><div style="display:flex;flex-direction:column;gap:4px;"><button class="action-btn" data-act="equip" style="padding:5px 9px;font-size:11px">穿戴</button><button class="action-btn secondary" data-act="sell" style="padding:4px 9px;font-size:10.5px">賣出</button></div>`;
-            card.querySelector('[data-act="equip"]').addEventListener('click', () => {
-              sfx.unlock();
-              if (!canEquipJob(it)) { showToast(`職業不符，無法穿戴（限：${jobLabel(it.jobs)}）`); return; }
-              if (hero.equipCd > 0) { showToast(`換裝冷卻中 (${hero.equipCd.toFixed(1)}s)`); return; }
-              hero.equipCd = 0.5;
-              let eqSlot = it.slot;
-              if (eqSlot === 'acc' || eqSlot === 'acc1' || eqSlot === 'acc2') {
-                if (!state.gear.acc1 || state.gear.acc1.name === '無') eqSlot = 'acc1';
-                else if (!state.gear.acc2 || state.gear.acc2.name === '無') eqSlot = 'acc2';
-                else eqSlot = 'acc1';
-              }
-              const prev = state.gear[eqSlot];
-              state.gear[eqSlot] = { name: it.name, jobs: it.jobs || ['all'], lv: it.lv || 1, refine: it.refine || 0, baseAtk: it.baseAtk || 0, baseHp: it.baseHp || 0, baseDef: it.baseDef || 0, slots: it.slots !== undefined ? it.slots : (eqSlot === 'weapon' ? 2 : 1), cards: it.cards || [], sellPrice: getEquipSellPrice(it) };
-              state.gearBag.splice(idx, 1);
-              if (prev && prev.name !== '無') state.gearBag.unshift({ slot: (eqSlot === 'acc1' || eqSlot === 'acc2') ? 'acc' : eqSlot, name: prev.name, jobs: prev.jobs || ['all'], lv: prev.lv || 1, refine: prev.refine || 0, baseAtk: prev.baseAtk || 0, baseHp: prev.baseHp || 0, baseDef: prev.baseDef || 0, slots: prev.slots !== undefined ? prev.slots : 1, cards: prev.cards || [], sellPrice: getEquipSellPrice(prev), uid: Date.now() + Math.random() });
-              sfx.enhance(true); showToast(`已穿戴：${it.name}`); saveState(); updateHud(); renderDrawer('bag');
-            });
-            card.querySelector('[data-act="sell"]').addEventListener('click', () => {
-              sfx.unlock(); state.gold += getEquipSellPrice(it); state.gearBag.splice(idx, 1);
-              sfx.coin(); showToast(`已賣出 ${it.name}`); saveState(); updateHud(); renderDrawer('bag');
-            });
-            body.appendChild(card);
+        } else if (window._selGearIdx >= 0 && state.gearBag[window._selGearIdx]) {
+          const idx = window._selGearIdx;
+          const it = state.gearBag[idx];
+          const ok = canEquipJob(it);
+          const maxS = it.slots !== undefined ? it.slots : (it.slot === 'weapon' ? 2 : 1);
+          const det = document.createElement('div'); det.className = 'ro-inv-detail';
+          det.innerHTML = `<div class="card-info"><div class="card-title">[${slotLbl[it.slot] || '裝'}] ${it.refine ? `<span style="color:#ffd452;">+${it.refine}</span> ` : ''}${it.name}</div><div class="card-desc">${it.baseAtk ? `攻+${it.baseAtk} ` : ''}${it.baseDef ? `防+${it.baseDef} ` : ''}${it.baseHp ? `血+${it.baseHp} ` : ''}｜${maxS}洞｜限：${jobLabel(it.jobs)}｜售價 ${fmt(getEquipSellPrice(it))} 星幣${ok ? '' : ' <span style="color:#f87171;">（職業不符）</span>'}</div></div><div style="display:flex;flex-direction:column;gap:4px;"><button class="action-btn" data-act="equip" style="padding:5px 9px;font-size:11px" ${ok ? '' : 'disabled'}>穿戴</button><button class="action-btn secondary" data-act="sell" style="padding:4px 9px;font-size:10.5px">賣出</button></div>`;
+          det.querySelector('[data-act="equip"]').addEventListener('click', () => {
+            sfx.unlock();
+            if (!canEquipJob(it)) { showToast(`職業不符，無法穿戴（限：${jobLabel(it.jobs)}）`); return; }
+            if (hero.equipCd > 0) { showToast(`換裝冷卻中 (${hero.equipCd.toFixed(1)}s)`); return; }
+            hero.equipCd = 0.5;
+            let eqSlot = it.slot;
+            if (eqSlot === 'acc' || eqSlot === 'acc1' || eqSlot === 'acc2') {
+              if (!state.gear.acc1 || state.gear.acc1.name === '無') eqSlot = 'acc1';
+              else if (!state.gear.acc2 || state.gear.acc2.name === '無') eqSlot = 'acc2';
+              else eqSlot = 'acc1';
+            }
+            const prev = state.gear[eqSlot];
+            state.gear[eqSlot] = { name: it.name, jobs: it.jobs || ['all'], lv: it.lv || 1, refine: it.refine || 0, baseAtk: it.baseAtk || 0, baseHp: it.baseHp || 0, baseDef: it.baseDef || 0, slots: maxS, cards: it.cards || [], sellPrice: getEquipSellPrice(it) };
+            state.gearBag.splice(idx, 1);
+            if (prev && prev.name !== '無') state.gearBag.unshift({ slot: (eqSlot === 'acc1' || eqSlot === 'acc2') ? 'acc' : eqSlot, name: prev.name, jobs: prev.jobs || ['all'], lv: prev.lv || 1, refine: prev.refine || 0, baseAtk: prev.baseAtk || 0, baseHp: prev.baseHp || 0, baseDef: prev.baseDef || 0, slots: prev.slots !== undefined ? prev.slots : 1, cards: prev.cards || [], sellPrice: getEquipSellPrice(prev), uid: Date.now() + Math.random() });
+            window._selGearIdx = 0;
+            sfx.enhance(true); showToast(`已穿戴：${it.name}`); saveState(); updateHud(); renderDrawer('bag');
           });
+          det.querySelector('[data-act="sell"]').addEventListener('click', () => {
+            sfx.unlock(); state.gold += getEquipSellPrice(it); state.gearBag.splice(idx, 1);
+            window._selGearIdx = Math.max(0, Math.min(idx, state.gearBag.length - 1));
+            sfx.coin(); showToast(`已賣出 ${it.name}`); saveState(); updateHud(); renderDrawer('bag');
+          });
+          body.appendChild(det);
         }
       } else {
         const loot = state.loot || {};
@@ -4844,6 +4929,72 @@
   }
 
   let _hbQuickCtx = null;
+  function closeEquipPopup() {
+    const bd = document.getElementById('eqPopBackdrop');
+    if (bd) bd.classList.remove('show');
+  }
+  function openEquipPopup(idx) {
+    const it = state.gearBag && state.gearBag[idx];
+    const bd = document.getElementById('eqPopBackdrop');
+    const card = document.getElementById('eqPopCard');
+    if (!it || !bd || !card) return;
+    const slotLbl = { headTop: '頭上', headMid: '頭中', headLow: '頭下', weapon: '武器', shield: '盾牌', armor: '鎧甲', garment: '披肩', shoes: '鞋子', acc: '飾品', acc1: '飾品1', acc2: '飾品2' };
+    const slotIco = { headTop: '🎩', headMid: '🕶️', headLow: '😷', weapon: '⚔️', shield: '🛡️', armor: '🥋', garment: '🧣', shoes: '👢', acc: '💍', acc1: '💍', acc2: '💍' };
+    const refLv = it.refine || 0;
+    const refAtk = it.slot === 'weapon' ? refLv * 2 : 0;
+    const refDef = (it.slot !== 'weapon' && it.slot !== 'acc' && it.slot !== 'acc1' && it.slot !== 'acc2' && it.slot !== 'headMid' && it.slot !== 'headLow') ? refLv * 1 : 0;
+    const stats = [];
+    if ((it.baseAtk || 0) + refAtk > 0) stats.push(`攻擊 <b>+${(it.baseAtk || 0) + refAtk}</b>${refAtk ? `（含精煉+${refAtk}）` : ''}`);
+    if ((it.baseDef || 0) + refDef > 0) stats.push(`防禦 <b>+${(it.baseDef || 0) + refDef}</b>${refDef ? `（含精煉+${refDef}）` : ''}`);
+    if ((it.baseHp || 0) > 0) stats.push(`最大 HP <b>+${it.baseHp}</b>`);
+    const maxS = it.slots !== undefined ? it.slots : (it.slot === 'weapon' ? 2 : 1);
+    const cList = Array.isArray(it.cards) ? it.cards : [];
+    const ok = canEquipJob(it);
+    card.innerHTML = `
+      <div class="hb-pop-title" style="font-size:15px;">${slotIco[it.slot] || '🎒'} ${refLv ? `<span style="color:#ffd452;">+${refLv}</span> ` : ''}${it.name}</div>
+      <div style="font-size:11.5px;line-height:1.6;color:#e2e8f0;background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.28);border-radius:10px;padding:9px 11px;">
+        <div>部位：<b style="color:#93c5fd;">${slotLbl[it.slot] || '裝備'}</b>｜限制：<b style="color:${ok ? '#86efac' : '#f87171'};">${jobLabel(it.jobs)}</b></div>
+        <div>數值：${stats.length ? stats.join('｜') : '無基礎屬性加成'}</div>
+        <div>卡洞：${cList.length} / ${maxS}｜已插卡：${cList.length ? cList.join('、') : '無'}</div>
+        <div>商店售價：<b style="color:#fde68a;">${fmt(getEquipSellPrice(it))} 星幣</b></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+        <button class="action-btn" data-act="equip" style="padding:8px;font-size:12px;" ${ok ? '' : 'disabled'}>${ok ? '穿戴' : '職業不符'}</button>
+        <button class="action-btn secondary" data-act="sell" style="padding:8px;font-size:12px;">賣出</button>
+      </div>
+      <button class="action-btn secondary" data-act="close" style="width:100%;padding:6px;font-size:11px;">關閉</button>
+    `;
+    card.querySelector('[data-act="close"]').addEventListener('click', closeEquipPopup);
+    card.querySelector('[data-act="equip"]').addEventListener('click', () => {
+      sfx.unlock();
+      if (!canEquipJob(it)) { showToast(`職業不符（限：${jobLabel(it.jobs)}）`); return; }
+      if (hero.equipCd > 0) { showToast(`換裝冷卻中 (${hero.equipCd.toFixed(1)}s)`); return; }
+      hero.equipCd = 0.5;
+      let eqSlot = it.slot;
+      if (eqSlot === 'acc' || eqSlot === 'acc1' || eqSlot === 'acc2') {
+        if (!state.gear.acc1 || state.gear.acc1.name === '無') eqSlot = 'acc1';
+        else if (!state.gear.acc2 || state.gear.acc2.name === '無') eqSlot = 'acc2';
+        else eqSlot = 'acc1';
+      }
+      const prev = state.gear[eqSlot];
+      state.gear[eqSlot] = { name: it.name, jobs: it.jobs || ['all'], lv: it.lv || 1, refine: it.refine || 0, baseAtk: it.baseAtk || 0, baseHp: it.baseHp || 0, baseDef: it.baseDef || 0, slots: maxS, cards: cList, sellPrice: getEquipSellPrice(it) };
+      state.gearBag.splice(idx, 1);
+      if (prev && prev.name !== '無') state.gearBag.unshift({ slot: (eqSlot === 'acc1' || eqSlot === 'acc2') ? 'acc' : eqSlot, name: prev.name, jobs: prev.jobs || ['all'], lv: prev.lv || 1, refine: prev.refine || 0, baseAtk: prev.baseAtk || 0, baseHp: prev.baseHp || 0, baseDef: prev.baseDef || 0, slots: prev.slots !== undefined ? prev.slots : 1, cards: prev.cards || [], sellPrice: getEquipSellPrice(prev), uid: Date.now() + Math.random() });
+      window._selGearIdx = 0;
+      closeEquipPopup();
+      sfx.enhance(true); showToast(`已穿戴：${it.name}`); saveState(); updateHud(); renderDrawer('bag');
+    });
+    card.querySelector('[data-act="sell"]').addEventListener('click', () => {
+      sfx.unlock(); state.gold += getEquipSellPrice(it); state.gearBag.splice(idx, 1);
+      window._selGearIdx = Math.max(0, Math.min(idx, state.gearBag.length - 1));
+      closeEquipPopup();
+      sfx.coin(); showToast(`已賣出 ${it.name}`); saveState(); updateHud(); renderDrawer('bag');
+    });
+    bd.classList.add('show');
+  }
+  const _eqPopBd = document.getElementById('eqPopBackdrop');
+  if (_eqPopBd) _eqPopBd.addEventListener('click', (ev) => { if (ev.target.id === 'eqPopBackdrop') closeEquipPopup(); });
+
   function closeHotbarQuickPick() {
     const bd = document.getElementById('hbPopBackdrop');
     if (bd) bd.classList.remove('show');
@@ -5010,7 +5161,7 @@
   window.addEventListener('beforeunload', saveState);
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = '2026-12-28-v19';
+  const GAME_VER = '2026-12-28-v21';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
