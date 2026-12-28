@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-28-v4">
+<meta name="game-version" content="2026-12-28-v8">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -1111,10 +1111,11 @@
   ];
   // Dedicated 2nd-class Job Lv.1->50 EXP curve (~8x steeper than 1st class so Job 50 paces with Base 99)
   function getJobExpNeed(jobLv, isAdv) {
-    const idx = Math.max(1, Math.min(RO_JOB_EXP.length - 1, jobLv || 1));
+    const rawLv = Math.max(1, Math.min(70, jobLv || 1));
+    const idx = Math.min(RO_JOB_EXP.length - 1, rawLv);
     const base = RO_JOB_EXP[idx] || 519787;
     if (!isAdv) return base;
-    return Math.floor(base * (4 + (idx / 50) * 6)); // 4x at Job 1 -> 10x at Job 50 (~32M total)
+    return Math.floor(base * (4 + (rawLv / 50) * 6)); // Scales smoothly past Job 50 up to Job 70
   }
 
   // Authentic 星境 Monster Database
@@ -1378,31 +1379,54 @@
   const RO_SKILL_TREE = {
     sword: [
       { id: 'swordMastery', name: '劍術修煉', icon: '🗡️', type: '被動', maxLv: 10, desc: '持劍時每級物攻 +4' },
+      { id: 'twoHandMastery', name: '重劍修煉', icon: '⚔️', type: '被動', maxLv: 10, req: { id: 'swordMastery', lv: 1 }, desc: '每級額外物攻 +5' },
       { id: 'hpRec', name: '生命恢復', icon: '💚', type: '被動', maxLv: 10, desc: '每級強化自然回血與補水恢復量 +5%' },
       { id: 'bash', name: '破甲重擊', icon: '💥', type: '主動', maxLv: 10, cd: 1.9, sp: 8, desc: '單體高倍率重擊，Lv.6+ 有機率擊暈' },
       { id: 'magnum', name: '烈焰爆衝', icon: '🔥', type: '範圍', maxLv: 10, cd: 3.5, sp: 14, req: { id: 'bash', lv: 5 }, desc: '火環擊退周圍敵人並賦予數秒火傷' },
       { id: 'provoke', name: '戰吼挑釁', icon: '😤', type: '輔助', maxLv: 10, cd: 0.8, sp: 6, desc: '降低周圍敵防並拉怪聚集' },
       { id: 'endure', name: '鋼鐵意志', icon: '🛡️', type: '輔助', maxLv: 10, cd: 10, sp: 10, req: { id: 'provoke', lv: 5 }, desc: '短時間減傷且受擊無硬直' },
+      { id: 'spearMastery', name: '長槍修煉', icon: '🔱', type: '二轉被動', maxLv: 10, adv: true, desc: '每級物攻 +4、命中 +2' },
+      { id: 'counterAtk', name: '反擊架勢', icon: '⚡', type: '二轉被動', maxLv: 5, adv: true, desc: '每級暴擊率 +2%' },
       { id: 'bowling', name: '旋風連斬', icon: '⚔️', type: '二轉', maxLv: 10, cd: 4.5, sp: 18, adv: true, req: { id: 'magnum', lv: 3 }, desc: '騎士代表技：超大範圍連斬推擊' },
-      { id: 'riding', name: '戰馬騎術', icon: '🐎', type: '二轉被動', maxLv: 1, adv: true, desc: '移速 +30%、負重上限 +1000' }
+      { id: 'twoHandQuicken', name: '疾速斬擊', icon: '💨', type: '二轉輔助', maxLv: 10, adv: true, cd: 12, sp: 16, req: { id: 'twoHandMastery', lv: 1 }, desc: '短時間大幅提升攻擊速度' },
+      { id: 'riding', name: '戰馬騎術', icon: '🐎', type: '二轉被動', maxLv: 1, adv: true, desc: '移速 +30%、負重上限 +1000' },
+      { id: 'cavalierMastery', name: '騎戰精通', icon: '🏇', type: '二轉被動', maxLv: 5, adv: true, req: { id: 'riding', lv: 1 }, desc: '每級攻速 +2%、物攻 +2' },
+      { id: 'auraBlade', name: '星輝劍氣', icon: '🌟', type: '進階被動', maxLv: 5, adv: true, reborn: true, desc: '轉生限定：每級攻擊 +10、暴傷 +3%' },
+      { id: 'spiralPierce', name: '螺旋貫擊', icon: '🌀', type: '進階', maxLv: 5, adv: true, reborn: true, cd: 4.0, sp: 24, desc: '轉生限定：超高倍率單體穿甲連刺' }
     ],
     mage: [
       { id: 'spRec', name: '冥想回魔', icon: '💧', type: '被動', maxLv: 10, desc: '每級大幅提升 SP 自動回復速度' },
       { id: 'fireBolt', name: '焰矢連彈', icon: '🔥', type: '主動', maxLv: 10, cd: 1.8, sp: 8, desc: '高倍率火屬性單體連彈' },
-      { id: 'fireBall', name: '爆炎火球', icon: '☄️', type: '範圍', maxLv: 10, cd: 2.8, sp: 12, req: { id: 'fireBolt', lv: 4 }, desc: '火屬性範圍爆炸（打地／不死主力）' },
+      { id: 'coldBolt', name: '冰錐連彈', icon: '🧊', type: '主動', maxLv: 10, cd: 2.4, sp: 10, desc: '水屬性單體連續冰錐攻擊' },
+      { id: 'lightBolt', name: '雷霆落擊', icon: '⚡', type: '主動', maxLv: 10, cd: 2.4, sp: 10, desc: '風屬性單體連續落雷攻擊' },
+      { id: 'frostDiver', name: '寒冰禁錮', icon: '❄️', type: '控場', maxLv: 10, cd: 4.5, sp: 14, req: { id: 'coldBolt', lv: 3 }, desc: '造成傷害並高機率凍結敵人' },
+      { id: 'fireBall', name: '爆炎火球', icon: '☄️', type: '範圍', maxLv: 10, cd: 2.8, sp: 12, req: { id: 'fireBolt', lv: 4 }, desc: '火屬性範圍爆炸（主力群攻）' },
       { id: 'fireWall', name: '烈火屏障', icon: '🧱', type: '控場', maxLv: 10, cd: 1.0, sp: 16, req: { id: 'fireBall', lv: 3 }, desc: '展開火牆彈開並灼燒近戰怪' },
       { id: 'soul', name: '星靈連彈', icon: '🔮', type: '主動', maxLv: 10, cd: 2.2, sp: 10, desc: '念屬性多段無詠唱追蹤連彈' },
       { id: 'safetyWall', name: '結界護壁', icon: '🟣', type: '輔助', maxLv: 10, cd: 12, sp: 18, req: { id: 'soul', lv: 5 }, desc: '展開防護罩完全格擋近戰物理攻擊' },
-      { id: 'stormGust', name: '極寒風暴', icon: '❄️', type: '二轉', maxLv: 10, cd: 9.0, sp: 24, adv: true, req: { id: 'fireBall', lv: 3 }, desc: '巫師代表技：大範圍水屬冰凍擊退' }
+      { id: 'jupitel', name: '星雷貫穿', icon: '💠', type: '二轉', maxLv: 10, cd: 4.2, sp: 20, adv: true, req: { id: 'lightBolt', lv: 3 }, desc: '風屬性多段貫穿雷球' },
+      { id: 'stormGust', name: '極寒風暴', icon: '❄️', type: '二轉', maxLv: 10, cd: 9.0, sp: 24, adv: true, req: { id: 'fireBall', lv: 3 }, desc: '巫師代表技：大範圍水屬冰凍擊退' },
+      { id: 'meteorStorm', name: '星隕火雨', icon: '☄️', type: '二轉', maxLv: 10, cd: 8.5, sp: 28, adv: true, req: { id: 'fireWall', lv: 1 }, desc: '召喚大片火雨轟炸敵群' },
+      { id: 'lordVermilion', name: '天罰雷域', icon: '🌩️', type: '二轉', maxLv: 10, cd: 8.5, sp: 28, adv: true, req: { id: 'jupitel', lv: 3 }, desc: '超大範圍風屬性連鎖雷擊' },
+      { id: 'mysticalAmp', name: '魔力增幅', icon: '✨', type: '進階被動', maxLv: 10, adv: true, reborn: true, desc: '轉生限定：每級魔攻永久 +4%' },
+      { id: 'soulDrain', name: '靈魂汲取', icon: '🌙', type: '進階被動', maxLv: 10, adv: true, reborn: true, desc: '轉生限定：每級 SP 上限 +4%、回魔 +1' }
     ],
     archer: [
       { id: 'owlsEye', name: '敏銳之眼', icon: '🦉', type: '被動', maxLv: 10, desc: '每級永久 DEX +1' },
       { id: 'vulturesEye', name: '遠視鷹眼', icon: '🦅', type: '被動', maxLv: 10, req: { id: 'owlsEye', lv: 3 }, desc: '每級延長射程與命中率' },
+      { id: 'arrowRepel', name: '鷹眼精準', icon: '🎯', type: '被動', maxLv: 10, desc: '每級暴擊率 +2%、命中 +2' },
       { id: 'doubleStrafe', name: '雙重射擊', icon: '🏹', type: '主動', maxLv: 10, cd: 1.8, sp: 8, desc: '射出兩支高倍率主力箭矢' },
+      { id: 'chargeArrow', name: '衝擊之箭', icon: '💨', type: '主動', maxLv: 5, cd: 3.8, sp: 12, desc: '強力箭矢擊退並暈眩敵人' },
       { id: 'arrowShower', name: '星雨箭陣', icon: '🌧️', type: '範圍', maxLv: 10, cd: 3.0, sp: 12, req: { id: 'doubleStrafe', lv: 5 }, desc: '大範圍連續降箭並小幅擊退' },
       { id: 'concentration', name: '疾風專注', icon: '✨', type: '輔助', maxLv: 10, cd: 11, sp: 14, req: { id: 'vulturesEye', lv: 1 }, desc: '短時間提升 DEX 與 AGI（爆速爆發）' },
       { id: 'blitzBeat', name: '獵鷹突襲', icon: '🦅', type: '二轉被動', maxLv: 10, adv: true, desc: '普攻機率派老鷹追擊（無視防禦）' },
-      { id: 'landMine', name: '烈焰陷阱', icon: '💣', type: '二轉', maxLv: 10, cd: 6.0, sp: 16, adv: true, req: { id: 'arrowShower', lv: 3 }, desc: '獵人代表技：火屬性大範圍爆破' }
+      { id: 'steelCrow', name: '鋼羽淬煉', icon: '🪶', type: '二轉被動', maxLv: 10, adv: true, req: { id: 'blitzBeat', lv: 1 }, desc: '每級強化物攻 +5' },
+      { id: 'ankleSnare', name: '束縛陷阱', icon: '🕸️', type: '二轉控場', maxLv: 5, adv: true, cd: 5.5, sp: 12, desc: '定身周圍敵人 2 秒' },
+      { id: 'landMine', name: '烈焰陷阱', icon: '💣', type: '二轉', maxLv: 10, cd: 6.0, sp: 16, adv: true, req: { id: 'arrowShower', lv: 3 }, desc: '獵人代表技：火屬性大範圍爆破' },
+      { id: 'blastMine', name: '霜雷陷阱', icon: '⚡', type: '二轉', maxLv: 5, adv: true, cd: 6.0, sp: 18, req: { id: 'landMine', lv: 1 }, desc: '風屬性大範圍陷阱爆破' },
+      { id: 'trueSight', name: '真實視野', icon: '👁️', type: '進階被動', maxLv: 10, adv: true, reborn: true, desc: '轉生限定：每級全能力 +1、暴傷 +3%' },
+      { id: 'windWalk', name: '疾風步法', icon: '🍃', type: '進階被動', maxLv: 10, adv: true, reborn: true, desc: '轉生限定：每級移速 +2%、迴避 +3' },
+      { id: 'sharpShoot', name: '穿星狙擊', icon: '🌠', type: '進階', maxLv: 5, adv: true, reborn: true, cd: 4.5, sp: 24, desc: '轉生限定：超高倍率遠程穿透狙擊' }
     ]
   };
 
@@ -1508,6 +1532,42 @@
   let sbMarketRows = [];
   let sbMyMarketRows = [];
 
+  const REBORN_JOB_NAMES = { sword: '星輝領主', mage: '星穹魔導', archer: '蒼穹神射' };
+  function getJobDisplayName(job, adv, reborn) {
+    if (reborn) return REBORN_JOB_NAMES[job] || job;
+    if (adv) return ({ sword: '騎士', mage: '巫師', archer: '獵人' })[job] || job;
+    return (JOBS[job] && JOBS[job].name) || job;
+  }
+  function getJobMaxLv() { return state.reborn ? 70 : 50; }
+  function ensureCodex() {
+    if (!Array.isArray(state.codexCards)) state.codexCards = [];
+    if (!Array.isArray(state.codexGear)) state.codexGear = [];
+    if (typeof state.towerFloor !== 'number') state.towerFloor = 0;
+    // Backfill currently owned items & cards cleanly
+    const cSet = new Set(state.codexCards);
+    (state.cards || []).forEach(c => { if (RO_CARDS[c]) cSet.add(c); });
+    Object.values(state.gear || {}).forEach(g => {
+      if (g && Array.isArray(g.cards)) g.cards.forEach(c => { if (RO_CARDS[c]) cSet.add(c); });
+    });
+    state.codexCards = [...cSet];
+
+    const gSet = new Set(state.codexGear);
+    Object.values(state.gear || {}).forEach(g => { if (g && g.name && g.name !== '無') gSet.add(g.name); });
+    (state.gearBag || []).forEach(g => { if (g && g.name && g.name !== '無') gSet.add(g.name); });
+    state.codexGear = [...gSet];
+  }
+  function getCodexBonus() {
+    ensureCodex();
+    const cardN = state.codexCards.length;
+    const gearN = state.codexGear.length;
+    return {
+      cardN, gearN,
+      atkMult: 1 + cardN * 0.01,   // +1% ATK per unique card
+      hpMult: 1 + cardN * 0.01,    // +1% Max HP per unique card
+      allStat: Math.floor(gearN / 5) // +1 All Stats per 5 unique gear pieces
+    };
+  }
+
   function ensurePlayerIdentity() {
     if (!state.playerId) {
       state.playerId = 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
@@ -1551,7 +1611,7 @@
         diamonds: state.diamonds || 0,
         gold: state.gold || 0,
         map_name: mapName,
-        save_json: { ...state, _pos: { nx: +(hero.x / Math.max(1, W)).toFixed(3), ny: +(hero.y / Math.max(1, H)).toFixed(3), facing: hero.facing || 1, mapIdx: state.mapIdx } },
+        save_json: { ...state, _pos: { nx: +(hero.x / Math.max(1, W)).toFixed(3), ny: +(hero.y / Math.max(1, H)).toFixed(3), facing: hero.facing || 1, mapIdx: state.mapIdx, reborn: !!state.reborn, lv: state.lv } },
         last_seen: new Date().toISOString(),
         updated_at: new Date().toISOString()
       };
@@ -1570,7 +1630,7 @@
     ensurePlayerIdentity();
     try {
       const ord = orderBy === 'atk' ? 'atk.desc,lv.desc' : 'lv.desc,atk.desc';
-      const rows = await sbFetch(`/players?select=id,nickname,job,adv_job,lv,job_lv,atk,map_name,last_seen&order=${ord}&limit=50`);
+      const rows = await sbFetch(`/players?select=id,nickname,job,adv_job,lv,job_lv,atk,map_name,last_seen,save_json&order=${ord}&limit=50`);
       sbRankRows = Array.isArray(rows) ? rows : [];
       sbOnlineOk = true; sbLastErr = '';
     } catch (err) {
@@ -1622,14 +1682,14 @@
         if (!cur) {
           sbTownPeers[r.id] = {
             id: r.id, nickname: r.nickname || '旅人', job: r.job || 'sword',
-            adv_job: !!r.adv_job, lv: r.lv || 1,
+            adv_job: !!r.adv_job, reborn: !!(pos && pos.reborn), lv: r.lv || 1,
             x: tx, y: ty, tx, ty, facing: (pos && pos.facing) || 1
           };
         } else {
           cur.nickname = r.nickname || '旅人';
           cur.job = r.job || 'sword';
           cur.adv_job = !!r.adv_job;
-          cur.lv = r.lv || 1;
+          cur.lv = r.lv || 1; cur.reborn = !!(pos && pos.reborn);
           cur.tx = tx; cur.ty = ty;
           if (pos && pos.facing) cur.facing = pos.facing;
         }
@@ -1647,6 +1707,12 @@
     const bob = Math.sin(t * 3.2 + (p.x * 0.05)) * 1.1;
 
     ctx.save();
+    // Lv.99 / Reborn aura for town peers
+    if (p.lv >= 99 || p.reborn) {
+      const pu = 0.65 + Math.sin(t * 3.8 + p.x) * 0.2;
+      ctx.fillStyle = p.reborn ? `rgba(192,132,252,${0.32 * pu})` : `rgba(56,189,248,${0.28 * pu})`;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y - 2, 30, 11, 0, 0, Math.PI * 2); ctx.fill();
+    }
     // Contact shadow
     ctx.fillStyle = 'rgba(0,0,0,0.34)';
     ctx.beginPath(); ctx.ellipse(p.x, p.y - 2, 18, 6.5, 0, 0, Math.PI * 2); ctx.fill();
@@ -1736,11 +1802,17 @@
       ? (st.str + Math.floor(st.dex / 5) + lukBonus)
       : (st.dex + Math.floor(st.str / 5) + lukBonus);
     const gearAtkMult = isMelee ? (1 + st.str * 0.005) : isRanged ? (1 + st.dex * 0.005) : 1;
-    const masteryAtk = state.job === 'sword' ? (sk.swordMastery || 0) * 4 : 0;
+    const skAllStat = state.job === 'archer' ? (sk.trueSight || 0) : 0;
+    const masteryAtk =
+      (state.job === 'sword' ? (sk.swordMastery || 0) * 4 + (sk.twoHandMastery || 0) * 5 + (sk.spearMastery || 0) * 4 + (sk.cavalierMastery || 0) * 2 + (sk.auraBlade || 0) * 10 : 0) +
+      (state.job === 'archer' ? (sk.steelCrow || 0) * 5 : 0);
+    const ampMult = state.job === 'mage' ? (1 + (sk.mysticalAmp || 0) * 0.04) : 1.0;
     const matkRaw = Math.floor(10 + state.lv * 4.5 + st.int * 1.5 + lukBonus + rawGearAtk * 0.55);
     const physRaw = Math.floor(10 + state.lv * 4.5 + statusPhysAtk + masteryAtk + rawGearAtk * 0.55 * gearAtkMult);
     const bossBonus = 1 + state.bossClearedCount * 0.10;
-    const advAtkMult = state.advJob ? (isMage ? 1.25 : 1.20) : 1.0;
+    const cx = getCodexBonus();
+    const rebornAtkMult = state.reborn ? 1.12 : 1.0;
+    const advAtkMult = (state.advJob ? (isMage ? 1.25 : 1.20) : 1.0) * rebornAtkMult * cx.atkMult * ampMult;
     // Aggregate authentic 星境 card bonuses from all equipped slots!
     let cStr = 0, cAgi = 0, cDex = 0, cAtk = 0, cLuk = 0, cVit = 0, cInt = 0, cHp = 0, cDef = 0, cHit = 0, cFlee = 0, cCrit = 0, cPd = 0;
     let cHpRegen = 0, cUndeadRes = 0, cShadowArmor = false, cHolyArmor = false, cSpLeech = false, cMeteorProc = false;
@@ -1763,29 +1835,31 @@
         if (cd.meteorProc) cMeteorProc = true;
       });
     });
-    const atk = Math.floor(((isMage ? matkRaw : physRaw) + cAtk + cStr * 2) * bossBonus * advAtkMult);
+    const allB = cx.allStat + skAllStat;
+    const atk = Math.floor(((isMage ? matkRaw : physRaw) + cAtk + (cStr + allB) * 2) * bossBonus * advAtkMult);
 
-    const maxHp = Math.floor((220 + state.lv * 48 + gearHp) * (isMelee ? 1.18 : 1.0) * (1 + (st.vit + cVit) * 0.01)) + cHp;
-    const maxSp = Math.floor((50 + state.lv * 10 + (isMage ? 30 : 0)) * (1 + (st.int + cInt) * 0.01));
+    const maxHp = Math.floor((220 + state.lv * 48 + gearHp) * (isMelee ? 1.18 : 1.0) * (1 + (st.vit + cVit + allB) * 0.01) * (state.reborn ? 1.25 : 1.0) * cx.hpMult) + cHp;
+    const maxSp = Math.floor((50 + state.lv * 10 + (isMage ? 30 : 0)) * (1 + (st.int + cInt + allB) * 0.01) * (state.reborn ? 1.25 : 1.0) * (1 + (state.job === 'mage' ? (sk.soulDrain || 0) * 0.04 : 0)));
     const spRecBonus = state.job === 'mage' ? (sk.spRec || 0) * 1.1 : 0;
     const hpRecBonus = state.job === 'sword' ? (sk.hpRec || 0) * 0.05 : 0;
-    const spRegen = 2.2 + st.int * 0.35 + spRecBonus;
+    const spRegen = 2.2 + st.int * 0.35 + spRecBonus + (state.job === 'mage' ? (sk.soulDrain || 0) : 0);
     const potionMult = 1 + st.vit * 0.02 + hpRecBonus;
 
     const vultBonus = state.job === 'archer' ? (sk.vulturesEye || 0) * 2 : 0;
-    const hit = state.lv + st.dex + cDex + lukBonus + vultBonus + cHit;
-    const flee = state.lv + st.agi + cAgi + Math.floor((st.luk + cLuk) / 5) + cFlee;
+    const hit = state.lv + st.dex + cDex + allB + lukBonus + vultBonus + cHit + (state.job === 'sword' ? (sk.spearMastery || 0) * 2 : 0) + (state.job === 'archer' ? (sk.arrowRepel || 0) * 2 : 0);
+    const flee = state.lv + st.agi + cAgi + allB + Math.floor((st.luk + cLuk + allB) / 5) + cFlee + (state.job === 'archer' ? (sk.windWalk || 0) * 3 : 0);
     const perfectDodge = 1 + Math.floor((st.luk + cLuk) / 10) + cPd;
     const def = Math.floor(st.agi / 5) + Math.floor((st.vit + cVit) * 0.6) + gearDef + cDef;
     const mdef = Math.floor(st.int * 0.7);
     const maxWeight = 2000 + st.str * 30 + ((state.job === 'sword' && (sk.riding || 0) > 0) ? 1000 : 0);
-    const moveSpeedMult = (state.job === 'sword' && (sk.riding || 0) > 0) ? 1.30 : 1.0;
+    const moveSpeedMult = ((state.job === 'sword' && (sk.riding || 0) > 0) ? 1.30 : 1.0) * (1 + (state.job === 'archer' ? (sk.windWalk || 0) * 0.02 : 0));
     const rangeBonus = state.job === 'archer' ? (sk.vulturesEye || 0) * 6 : 0;
     const castRed = Math.min(0.95, (st.dex + st.int * 0.5) / 150);
     const potSpd = hero && hero.aspdPotTimer > 0 ? (hero.aspdPotMult || 1.0) : 1.0;
-    const aspdMult = Math.min(2.4, job.atkSpeed * (1 + st.agi * 0.015 + st.dex * 0.004) * potSpd);
-    const critRate = Math.min(0.80, (12 + (st.luk + cLuk) * 0.3 + cCrit + job.critBonus * 100) / 100);
-    const critMult = 1.72 + (c.lv || 1) * 0.06;
+    const aspdMult = Math.min(2.4, job.atkSpeed * (1 + st.agi * 0.015 + st.dex * 0.004 + (state.job === 'sword' ? (sk.cavalierMastery || 0) * 0.02 : 0)) * potSpd);
+    const skCrit = (state.job === 'sword' ? (sk.counterAtk || 0) * 2 : 0) + (state.job === 'archer' ? (sk.arrowRepel || 0) * 2 : 0);
+    const critRate = Math.min(0.80, (12 + (st.luk + cLuk + allB) * 0.3 + cCrit + skCrit + job.critBonus * 100) / 100);
+    const critMult = 1.72 + (c.lv || 1) * 0.06 + (state.job === 'sword' ? (sk.auraBlade || 0) * 0.03 : 0) + (state.job === 'archer' ? (sk.trueSight || 0) * 0.03 : 0);
 
     return {
       atk, physAtk: Math.floor(physRaw * bossBonus), matk: Math.floor(matkRaw * bossBonus),
@@ -2008,6 +2082,7 @@
       const allKeys = Object.keys(RO_CARDS);
       const cardName = (RO_CARDS[sigName] && Math.random() < 0.72) ? sigName : allKeys[Math.floor(Math.random() * allKeys.length)];
       state.cards.push(cardName);
+      if (typeof ensureCodex === 'function') ensureCodex();
       showToast(`🃏 掉落稀有卡片：【${cardName}】！`);
       sfx.levelup();
     }
@@ -2021,7 +2096,15 @@
     }
 
     if (e.isBoss) {
-      activeBoss = null; state.bossClearedCount += 1;
+      activeBoss = null; if (e.isTowerBoss) {
+        state.towerFloor = Math.max(state.towerFloor || 0, e.towerFloor || 1);
+        const f = e.towerFloor || 1;
+        state.phracon = (state.phracon || 0) + 2;
+        if (f % 5 === 0) state.elunium = (state.elunium || 0) + 2;
+        showToast(`🗼 試煉塔第 ${f} 層突破！（獎勵：鍛造原石×2${f % 5 === 0 ? '、星輝鋁礦×2' : ''}）`);
+      } else {
+        state.bossClearedCount += 1;
+      }
       state.phracon = (state.phracon || 0) + 2; state.potions = totalPots(); state.stageKills = 0;
       dropFixedRoGear(e.kind, true);
       if (state.mapIdx >= state.maxMapIdx && state.mapIdx < MAPS.length - 1) {
@@ -2055,7 +2138,7 @@
       if (openTab === 'stats') renderDrawer('stats');
       saveState();
     }
-    while (state.jobExp >= state.jobExpNeed && state.jobLv < 50) {
+    while (state.jobExp >= state.jobExpNeed && state.jobLv < getJobMaxLv()) {
       state.jobExp -= state.jobExpNeed;
       state.jobLv += 1;
       state.skillPoints = (state.skillPoints || 0) + 1;
@@ -2086,6 +2169,7 @@
         const tpl = RO_EQUIP_DB[key];
         if (!tpl) return;
         state.gearBag.unshift({ ...tpl, lv: 1, refine: 0, cards: [], uid: Date.now() + Math.random() });
+        if (typeof ensureCodex === 'function') ensureCodex();
         showToast(`🎁 掉落裝備：【${tpl.name}】（已放入背包）`);
         saveState();
       }
@@ -2437,6 +2521,47 @@
               addFloater(e.x, e.y - 30, 'DEF↓', false, '#ffbe86');
             }
           }
+        } else if (state.job === 'sword' && (sk.spiralPierce || 0) > 0 && hero.sp >= 24) {
+          hero.sp -= 24; hero.extraSkCd = 4.0; triggerCallout('螺旋貫擊!!');
+          effects.push({ type: 'slash', x: target.x, y: target.y, life: 0, maxLife: 0.45, r: 78, ang: Math.atan2(target.y - hero.y, target.x - hero.x) });
+          dealDamage(target, 3.2 + sk.spiralPierce * 0.45, true);
+        } else if (state.job === 'sword' && (sk.twoHandQuicken || 0) > 0 && hero.concTimer <= 0 && hero.sp >= 16) {
+          hero.sp -= 16; hero.concTimer = 45 + sk.twoHandQuicken * 12; hero.extraSkCd = 12.0;
+          triggerCallout('疾速斬擊!!'); addFloater(hero.x, hero.y - 42, 'ASPD UP!', false, '#fde047');
+        } else if (state.job === 'mage' && (sk.meteorStorm || 0) > 0 && hero.sp >= 28) {
+          hero.sp -= 28; hero.extraSkCd = 8.5; triggerCallout('星隕火雨!!');
+          effects.push({ type: 'fireball', x: target.x, y: target.y, life: 0, maxLife: 0.85, r: 128 });
+          sfx.fireball();
+          for (const e of [...enemies]) { if (Math.hypot(e.x - target.x, e.y - target.y) <= 135) dealDamage(e, 2.3 + sk.meteorStorm * 0.25, true); }
+        } else if (state.job === 'mage' && (sk.lordVermilion || 0) > 0 && hero.sp >= 28) {
+          hero.sp -= 28; hero.extraSkCd = 8.5; triggerCallout('天罰雷域!!');
+          effects.push({ type: 'ring', x: target.x, y: target.y, life: 0, maxLife: 0.85, r: 132 });
+          for (const e of [...enemies]) { if (Math.hypot(e.x - target.x, e.y - target.y) <= 138) dealDamage(e, 2.2 + sk.lordVermilion * 0.24, true); }
+        } else if (state.job === 'mage' && (sk.jupitel || 0) > 0 && hero.sp >= 20) {
+          hero.sp -= 20; hero.extraSkCd = 4.2; triggerCallout('星雷貫穿!!');
+          for (let i = 0; i < 4; i++) projectiles.push({ type: 'soul', x: hero.x, y: hero.y - 20, tx: target.x, ty: target.y, target, speed: 460 + i * 20, mult: 0.72 + sk.jupitel * 0.1, delay: i * 0.06 });
+        } else if (state.job === 'mage' && (sk.frostDiver || 0) > 0 && hero.sp >= 14) {
+          hero.sp -= 14; hero.extraSkCd = 4.5; triggerCallout('寒冰禁錮!!');
+          dealDamage(target, 1.35 + sk.frostDiver * 0.14, true); target.stun = 1.4;
+        } else if (state.job === 'mage' && (sk.coldBolt || 0) > 0 && hero.sp >= 10) {
+          hero.sp -= 10; hero.extraSkCd = 2.4; triggerCallout('冰錐連彈!!');
+          for (let i = 0; i < Math.min(4, 1 + Math.floor(sk.coldBolt / 3)); i++) projectiles.push({ type: 'soul', x: hero.x, y: hero.y - 20, tx: target.x, ty: target.y, target, speed: 420, mult: 0.82 + sk.coldBolt * 0.1, delay: i * 0.08 });
+        } else if (state.job === 'mage' && (sk.lightBolt || 0) > 0 && hero.sp >= 10) {
+          hero.sp -= 10; hero.extraSkCd = 2.4; triggerCallout('雷霆落擊!!');
+          for (let i = 0; i < Math.min(4, 1 + Math.floor(sk.lightBolt / 3)); i++) projectiles.push({ type: 'soul', x: hero.x, y: hero.y - 20, tx: target.x, ty: target.y, target, speed: 450, mult: 0.84 + sk.lightBolt * 0.1, delay: i * 0.07 });
+        } else if (state.job === 'archer' && (sk.sharpShoot || 0) > 0 && hero.sp >= 24) {
+          hero.sp -= 24; hero.extraSkCd = 4.5; triggerCallout('穿星狙擊!!');
+          projectiles.push({ type: 'arrow', x: hero.x, y: hero.y - 16, tx: target.x, ty: target.y, target, speed: 620, mult: 3.1 + sk.sharpShoot * 0.45, delay: 0 });
+        } else if (state.job === 'archer' && (sk.blastMine || 0) > 0 && hero.sp >= 18) {
+          hero.sp -= 18; hero.extraSkCd = 6.0; triggerCallout('霜雷陷阱!!');
+          effects.push({ type: 'ring', x: target.x, y: target.y, life: 0, maxLife: 0.65, r: 102 });
+          for (const e of [...enemies]) { if (Math.hypot(e.x - target.x, e.y - target.y) <= 105) dealDamage(e, 2.0 + sk.blastMine * 0.25, true); }
+        } else if (state.job === 'archer' && (sk.ankleSnare || 0) > 0 && hero.sp >= 12) {
+          hero.sp -= 12; hero.extraSkCd = 5.5; triggerCallout('束縛陷阱!!');
+          target.stun = 2.0; addFloater(target.x, target.y - 32, '定身!', false, '#fde047');
+        } else if (state.job === 'archer' && (sk.chargeArrow || 0) > 0 && hero.sp >= 12) {
+          hero.sp -= 12; hero.extraSkCd = 3.8; triggerCallout('衝擊之箭!!');
+          dealDamage(target, 1.55 + sk.chargeArrow * 0.16, true); target.stun = 0.8;
         } else if (state.job === 'archer' && (sk.landMine || 0) > 0 && hero.sp >= 16) {
           hero.sp -= 16; hero.extraSkCd = 6.2; triggerCallout('烈焰陷阱!!');
           effects.push({ type: 'fireball', x: target.x, y: target.y, life: 0, maxLife: 0.65, r: 96 });
@@ -2680,6 +2805,28 @@
     drawShadow(hx, hy - 2, 21 - hop * 2, 7.5 - hop * 0.8);
 
     // Mage casting rune ring under boots
+    // Classic Lv.99 & Reborn foot aura!
+    if (state.lv >= 99 || state.reborn) {
+      ctx.save();
+      const pulse = 0.72 + Math.sin(t * 4.2) * 0.22;
+      const isReb = !!state.reborn;
+      const grad = ctx.createRadialGradient(hero.x, hero.y - 2, 6, hero.x, hero.y - 2, 42);
+      if (isReb) {
+        grad.addColorStop(0, `rgba(250, 204, 21, ${0.42 * pulse})`);
+        grad.addColorStop(0.55, `rgba(192, 132, 252, ${0.28 * pulse})`);
+        grad.addColorStop(1, 'rgba(192, 132, 252, 0)');
+      } else {
+        grad.addColorStop(0, `rgba(253, 224, 71, ${0.38 * pulse})`);
+        grad.addColorStop(0.55, `rgba(56, 189, 248, ${0.25 * pulse})`);
+        grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      }
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.ellipse(hero.x, hero.y - 2, 42, 16, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = isReb ? `rgba(232,121,249,${0.65 * pulse})` : `rgba(125,211,252,${0.6 * pulse})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(hero.x, hero.y - 2, 28 + Math.sin(t * 3) * 3, 10, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
     if (hero.castRing > 0) {
       ctx.save();
       ctx.translate(hx, hy);
@@ -3174,9 +3321,7 @@
     if (tab === 'stats') {
       const st = state.stats;
       const d = getStats();
-      const jobTitle = state.advJob
-        ? ({ sword: '騎士', mage: '巫師', archer: '獵人' }[state.job])
-        : JOBS[state.job].name;
+      const jobTitle = getJobDisplayName(state.job, state.advJob, state.reborn);
       titleEl.textContent = `📊 ${jobTitle} 素質窗（Base ${state.lv} / Job ${state.jobLv}）`;
 
       const jobRow = document.createElement('div');
@@ -3265,6 +3410,30 @@
         saveState(); updateHud(); renderDrawer('stats');
       });
       body.appendChild(resetStatCard);
+
+      // Transcendence / Rebirth card (Lv.99 + 2nd Job Lv.50)
+      const canReborn = !state.reborn && state.advJob && state.lv >= 99 && state.jobLv >= 50;
+      const rebCard = document.createElement('div'); rebCard.className = 'card';
+      if (state.reborn) {
+        rebCard.style.borderColor = 'rgba(192,132,252,0.7)';
+        rebCard.innerHTML = `<div class="card-info"><div class="card-title" style="color:#e879f9;">✨ 已轉生：${REBORN_JOB_NAMES[state.job]}</div><div class="card-desc">永久 HP/SP +25%｜攻擊 +12%｜Job 上限提升至 Lv.70｜專屬星穹腳底光環</div></div>`;
+      } else {
+        rebCard.innerHTML = `<div class="card-info"><div class="card-title" style="color:#fde68a;">🌟 轉生／進階轉職（${REBORN_JOB_NAMES[state.job]}）</div><div class="card-desc">條件：Base Lv.99 且二轉 Job Lv.50。轉生回 Lv.1 獲得 <b>100 初始素質點</b>、永久 <b>HP/SP+25%、攻+12%、Job 上限 70</b> 與專屬光環！</div></div><button class="action-btn" ${canReborn ? '' : 'disabled'}>${canReborn ? '立即轉生' : '未達標'}</button>`;
+        rebCard.querySelector('button').addEventListener('click', () => {
+          sfx.unlock(); if (!canReborn) return;
+          state.reborn = true;
+          state.lv = 1; state.exp = 0; state.expNeed = RO_BASE_EXP[1];
+          state.jobLv = 1; state.jobExp = 0; state.jobExpNeed = getJobExpNeed(1, true);
+          state.stats = { str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1 };
+          state.statPoints = 100;
+          const ns = getStats(); hero.maxHp = ns.maxHp; hero.hp = hero.maxHp; hero.maxSp = ns.maxSp; hero.sp = hero.maxSp;
+          hero.auraTimer = 3.0;
+          sfx.levelup();
+          showToast(`🌟 轉生成功！晉升為【${REBORN_JOB_NAMES[state.job]}】，獲贈 100 素質點！`);
+          saveState(); updateHud(); renderDrawer('stats');
+        });
+      }
+      body.appendChild(rebCard);
     } else if (tab === 'gear') {
       titleEl.textContent = `⚒️ 鐵匠鋪精煉（金屬:${state.phracon || 0}｜鋁:${state.elunium || 0}）`;
       const warn = document.createElement('div');
@@ -3378,17 +3547,30 @@
       info.style.cssText = 'font-size:11px;color:#9db0c5;padding:0 2px;line-height:1.35;';
       info.textContent = '被動技即時生效、輔助技自動施放；含前置技能與二轉限定技。';
       body.appendChild(info);
+      const endRow = document.createElement('div');
+      endRow.className = 'shop-cat-row';
+      endRow.style.gridTemplateColumns = 'repeat(2, 1fr)';
+      [['codex', '📚 收集圖鑑'], ['tower', `🗼 無盡試煉塔 (${state.towerFloor || 0}F)`]].forEach(([tk, tl]) => {
+        const eb = document.createElement('button');
+        eb.className = 'shop-cat-btn active';
+        eb.textContent = tl;
+        eb.addEventListener('click', () => { sfx.unlock(); renderDrawer(tk); });
+        endRow.appendChild(eb);
+      });
+      body.appendChild(endRow);
 
 
       tree.forEach(node => {
         const lv = state.skills[node.id] || 0;
         const maxed = lv >= node.maxLv;
         const advOk = !node.adv || state.advJob;
+        const rebOk = !node.reborn || state.reborn;
         const reqOk = !node.req || ((state.skills[node.req.id] || 0) >= node.req.lv);
-        const can = spPts >= 1 && advOk && reqOk && !maxed;
+        const can = spPts >= 1 && advOk && rebOk && reqOk && !maxed;
 
         let lockText = '';
-        if (!advOk) lockText = '🔒 需二轉解鎖';
+        if (!rebOk) lockText = '🔒 需轉生解鎖';
+        else if (!advOk) lockText = '🔒 需二轉解鎖';
         else if (!reqOk) {
           const reqNode = tree.find(t => t.id === node.req.id);
           lockText = `🔒 前置：${reqNode ? reqNode.name : node.req.id} Lv.${node.req.lv}`;
@@ -3396,7 +3578,7 @@
 
         const card = document.createElement('div');
         card.className = 'card';
-        if (lv > 0 && node.type !== '被動' && node.type !== '二轉被動') {
+        if (lv > 0 && !node.type.includes('被動')) {
           card.draggable = true;
           card.addEventListener('dragstart', (ev) => {
             ev.dataTransfer.setData('text/plain', JSON.stringify({ kind: 'skill', id: node.id }));
@@ -3412,7 +3594,7 @@
           </div>
           <div style="display:flex;flex-direction:column;gap:4px;align-items:stretch;">
             <button class="action-btn" data-act="learn" ${can ? '' : 'disabled'}>${maxed ? '已滿' : lv > 0 ? '升級' : '學習'}<br><span style="font-size:10px">${maxed ? 'MAX' : '1 點'}</span></button>
-            ${(lv > 0 && node.type !== '被動' && node.type !== '二轉被動') ? (() => {
+            ${(lv > 0 && !node.type.includes('被動')) ? (() => {
               const bi = (state.hotbar || []).findIndex(h => h && h.kind === 'skill' && h.id === node.id);
               return `<button class="hb-add-btn ${bi >= 0 ? 'bound' : ''}" data-act="hb">${bi >= 0 ? `✓ 快捷${bi + 1}` : '+快捷'}</button>`;
             })() : ''}
@@ -3479,7 +3661,8 @@
       if (!state.potInv) state.potInv = { redPot: state.potions || 0, oraPot: 0, yelPot: 0, whtPot: 0 };
       if (!state.itemInv) state.itemInv = { concPot: 0, awakPot: 0, flyWing: 0, bWing: 0 };
       if (!Array.isArray(state.gearBag)) state.gearBag = [];
-      titleEl.textContent = '🎒 背包（道具／裝備／其他）';
+      ensureCodex();
+      titleEl.textContent = `🎒 背包（圖鑑 卡${state.codexCards.length}/26｜裝${state.codexGear.length}/56）`;
 
       const tabRow = document.createElement('div');
       tabRow.className = 'shop-cat-row';
@@ -4285,9 +4468,8 @@
         sbRankRows.forEach((p, idx) => {
           const stInfo = fmtLastSeen(p.last_seen);
           const isMe = p.id === state.playerId;
-          const jName = p.adv_job
-            ? ({ sword:'騎士', mage:'巫師', archer:'獵人' }[p.job] || p.job)
-            : ({ sword:'劍士', mage:'法師', archer:'弓手' }[p.job] || p.job);
+          const sj = p.save_json || {};
+          const jName = getJobDisplayName(p.job, p.adv_job, !!sj.reborn) + (sj.towerFloor ? `｜${sj.towerFloor}F` : '');
           const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
           const row = document.createElement('div');
           row.className = 'card';
@@ -4301,6 +4483,72 @@
           body.appendChild(row);
         });
       }
+    } else if (tab === 'codex') {
+      const cx = getCodexBonus();
+      if (!window._cxSub) window._cxSub = 'cards';
+      titleEl.textContent = `📚 收集圖鑑（永久加成：攻+${cx.cardN}% / 血+${cx.cardN}% / 全能力+${cx.allStat}）`;
+      const sRow = document.createElement('div');
+      sRow.className = 'shop-cat-row';
+      sRow.style.gridTemplateColumns = 'repeat(2, 1fr)';
+      [['cards', `魔物卡片 (${cx.cardN}/${Object.keys(RO_CARDS).length})`], ['gear', `裝備圖鑑 (${cx.gearN}/${Object.keys(RO_EQUIP_DB).length})`]].forEach(([k, l]) => {
+        const b = document.createElement('button');
+        b.className = 'shop-cat-btn' + (window._cxSub === k ? ' active' : '');
+        b.textContent = l;
+        b.addEventListener('click', () => { window._cxSub = k; renderDrawer('codex'); });
+        sRow.appendChild(b);
+      });
+      body.appendChild(sRow);
+      if (window._cxSub === 'cards') {
+        Object.keys(RO_CARDS).forEach(cn => {
+          const own = state.codexCards.includes(cn);
+          const cd = RO_CARDS[cn];
+          const c = document.createElement('div'); c.className = 'card';
+          if (own) c.style.borderColor = 'rgba(74,222,128,0.55)';
+          c.innerHTML = `<div class="card-info"><div class="card-title">${own ? '✅' : '⬜'} ${cn}</div><div class="card-desc">${cd.desc}｜${own ? '已收錄（+1% 攻/血）' : '尚未獲得'}</div></div>`;
+          body.appendChild(c);
+        });
+      } else {
+        Object.values(RO_EQUIP_DB).forEach(eq => {
+          const own = state.codexGear.includes(eq.name);
+          const c = document.createElement('div'); c.className = 'card';
+          if (own) c.style.borderColor = 'rgba(253,224,71,0.55)';
+          c.innerHTML = `<div class="card-info"><div class="card-title">${own ? '✅' : '⬜'} ${eq.name}</div><div class="card-desc">限：${jobLabel(eq.jobs)}｜${own ? '已收錄' : '尚未獲得'}</div></div>`;
+          body.appendChild(c);
+        });
+      }
+    } else if (tab === 'tower') {
+      ensureCodex();
+      const nextF = (state.towerFloor || 0) + 1;
+      titleEl.textContent = `🗼 無盡試煉塔（最高通關：第 ${state.towerFloor || 0} 層）`;
+      const tc = document.createElement('div'); tc.className = 'card';
+      const estHp = Math.floor(1800 * Math.pow(1.22, nextF - 1));
+      const estAtk = Math.floor(65 * Math.pow(1.14, nextF - 1));
+      tc.innerHTML = `
+        <div class="card-info">
+          <div class="card-title">挑戰第 ${nextF} 層・試煉守衛</div>
+          <div class="card-desc">預估 HP ${fmt(estHp)}｜攻擊 ~${fmt(estAtk)}<br>通關必得：鍛造原石 ×2${nextF % 5 === 0 ? '＋<b style="color:#ffd452;">星輝鋁礦 ×2（5層里程碑）</b>' : ''}</div>
+        </div>
+        <button class="action-btn">挑戰</button>
+      `;
+      tc.querySelector('button').addEventListener('click', () => {
+        sfx.unlock();
+        if (activeBoss) { showToast('場上已有 Boss，請先擊敗再挑戰試煉塔！'); return; }
+        const bObj = {
+          id: Date.now() + Math.random(), kind: 'fallen', name: `試煉守衛 ${nextF}F`,
+          x: W * 0.5, y: Math.max(180, H * 0.36), vx: 0, vy: 0, r: 42,
+          hp: estHp, maxHp: estHp, atk: estAtk, def: Math.min(55, 8 + nextF), mdef: Math.min(55, 8 + nextF),
+          baseExp: 2500 * nextF, jobExp: 2000 * nextF, speed: 58, hitFlash: 0, stun: 0,
+          atkCd: 1.2, facing: -1, isBoss: true, isTowerBoss: true, towerFloor: nextF,
+          aggroed: true, bob: 0, walkPhase: 0, tilt: 0, squash: 0, lungeX: 0, lungeY: 0, windup: 0
+        };
+        if (state.mapIdx === 0) state.mapIdx = 1;
+        enemies.push(bObj);
+        activeBoss = bObj;
+        sfx.boss();
+        showToast(`🗼 開始挑戰無盡試煉塔 第 ${nextF} 層！`);
+        closeDrawer(); updateHud();
+      });
+      body.appendChild(tc);
     } else if (tab === 'idle') {
       titleEl.textContent = '⏳ 離線掛機與存檔';
       const map = MAPS[state.mapIdx];
@@ -4635,7 +4883,7 @@
   window.addEventListener('beforeunload', saveState);
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = '2026-12-28-v4';
+  const GAME_VER = '2026-12-28-v8';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
