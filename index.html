@@ -1653,8 +1653,13 @@
       }
     } catch (_) {}
   }
-  function saveState() {
+  let _statsCache = null, _statsCacheTs = 0, _statsCacheKey = '';
+  function invalidateStats() { _statsCache = null; _statsCacheTs = 0; }
+  let _saveTimer = null, _lastSaveRun = 0;
+  function _flushSave() {
+    if (_saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; }
     if (!state.jobLocked) return;
+    _lastSaveRun = performance.now ? performance.now() : Date.now();
     try {
       state.lastSaveTime = Date.now();
       if (typeof hero !== 'undefined' && hero) {
@@ -1663,6 +1668,17 @@
       }
       localStorage.setItem(SAVE_KEY, JSON.stringify(state));
     } catch (_) {}
+  }
+  function saveState(immediate = false) {
+    invalidateStats();
+    if (!state.jobLocked) return;
+    if (immediate) { _flushSave(); return; }
+    const now = performance.now ? performance.now() : Date.now();
+    if (now - _lastSaveRun >= 300) {
+      _flushSave();
+    } else if (!_saveTimer) {
+      _saveTimer = setTimeout(_flushSave, 300 - (now - _lastSaveRun));
+    }
   }
   loadState();
 
@@ -2132,6 +2148,12 @@
   }
 
   function getStats() {
+    const _now = performance.now ? performance.now() : Date.now();
+    const _potActive = (typeof hero !== 'undefined' && hero && hero.aspdPotTimer > 0) ? (hero.aspdPotMult || 1) : 0;
+    const _key = `${state.lv}|${state.jobLv}|${state.job}|${state.advJob ? 1 : 0}|${state.reborn ? 1 : 0}|${_potActive}`;
+    if (_statsCache && _statsCacheKey === _key && (_now - _statsCacheTs) < 120) {
+      return _statsCache;
+    }
     const baseSt = state.stats || { str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1 };
     const jb = getJobBonus();
     const sk = state.skills || {};
@@ -2235,11 +2257,13 @@
     const critRate = Math.min(0.80, (12 + st.luk * 0.3 + cCrit + skCrit + job.critBonus * 100) / 100);
     const critMult = 1.72 + (c.lv || 1) * 0.06 + (state.job === 'sword' ? (sk.auraBlade || 0) * 0.03 : 0) + (state.job === 'archer' ? (sk.trueSight || 0) * 0.03 : 0);
 
-    return {
+    const _res = {
       atk, physAtk: Math.floor(physRaw), matk: Math.floor(matkRaw),
       maxHp, maxSp, spRegen, potionMult, hit, flee, perfectDodge,
       def, mdef, maxWeight, castRed, aspdMult, critRate, critMult, jb, moveSpeedMult, rangeBonus, cHpRegen, cUndeadRes, cShadowArmor, cHolyArmor, cSpLeech, cMeteorProc, totalCards: allCardNames.length
     };
+    _statsCache = _res; _statsCacheTs = _now; _statsCacheKey = _key;
+    return _res;
   }
 
   // --- Canvas & Ambient Particles ---
@@ -3137,12 +3161,14 @@
 
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const p = projectiles[i];
+      p.life = (p.life || 0) + dt;
+      if (p.life > 5) { projectiles.splice(i, 1); continue; }
       if (p.delay > 0) { p.delay -= dt; continue; }
       const tx = (p.target && p.target.hp > 0) ? p.target.x : p.tx;
       const ty = (p.target && p.target.hp > 0) ? p.target.y : p.ty;
       const dx = tx - p.x, dy = ty - p.y;
       const d = Math.hypot(dx, dy);
-      if (d < 18) {
+      if (d < 18 || !isFinite(d)) {
         if (p.target && p.target.hp > 0) dealDamage(p.target, p.mult, p.type === 'soul');
         projectiles.splice(i, 1);
       } else { p.x += (dx / d) * p.speed * dt; p.y += (dy / d) * p.speed * dt; }
@@ -3150,6 +3176,7 @@
 
     for (let i = coins.length - 1; i >= 0; i--) {
       const c = coins[i]; c.life += dt;
+      if (c.life > 8) { coins.splice(i, 1); continue; }
       if (c.life < 0.25) { c.x += c.vx * dt; c.y += c.vy * dt; c.vy += 320 * dt; }
       else {
         const dx = hero.x - c.x, dy = hero.y - c.y, d = Math.hypot(dx, dy) || 1;
@@ -3162,10 +3189,12 @@
       effects[i].life += dt;
       if (effects[i].life >= effects[i].maxLife) effects.splice(i, 1);
     }
+    if (effects.length > 80) effects.splice(0, effects.length - 80);
     for (let i = floaters.length - 1; i >= 0; i--) {
       const f = floaters[i]; f.life += dt; f.y += f.vy * dt; f.vy *= Math.pow(0.18, dt);
       if (f.life >= f.maxLife) floaters.splice(i, 1);
     }
+    if (floaters.length > 60) floaters.splice(0, floaters.length - 60);
 
     uiTick += rawDt;
     if (uiTick >= 0.1) { uiTick = 0; updateHud(); }
@@ -3605,39 +3634,45 @@
   function getEl(id) {
     return _elCache[id] || (_elCache[id] = document.getElementById(id));
   }
+  function _setText(el, v) { if (el && el.textContent !== String(v)) el.textContent = v; }
+  function _setWidth(el, pct) {
+    if (!el) return;
+    const w = pct.toFixed(2) + '%';
+    if (el.style.width !== w) el.style.width = w;
+  }
 
   function updateHud() {
     const map = MAPS[state.mapIdx] || MAPS[0];
     const stats = getStats();
-    getEl('stageMapIcon').textContent = map.icon;
-    getEl('stageMapName').textContent = map.name;
-    getEl('stageWaveText').textContent = `${state.mapIdx + 1}-${Math.min(state.stageGoal, state.stageKills)}/${state.stageGoal}`;
+    _setText(getEl('stageMapIcon'), map.icon);
+    _setText(getEl('stageMapName'), map.name);
+    _setText(getEl('stageWaveText'), `${state.mapIdx + 1}-${Math.min(state.stageGoal, state.stageKills)}/${state.stageGoal}`);
     const pct = Math.min(100, (state.stageKills / state.stageGoal) * 100);
-    getEl('stageFill').style.width = pct + '%';
+    _setWidth(getEl('stageFill'), pct);
     getEl('dot1').classList.toggle('done', pct >= 33);
     getEl('dot2').classList.toggle('done', pct >= 66);
 
-    getEl('hudLv').textContent = state.lv;
-    const _avTag = getEl('lockedAvatarTag'); if (_avTag) _avTag.textContent = (state.nickname && state.nickname.trim()) ? state.nickname.trim().slice(0, 6) : (JOBS[state.job] ? JOBS[state.job].name : '');
-    getEl('hudGold').textContent = fmt(state.gold);
-    const diaEl = getEl('hudDia'); if (diaEl) diaEl.textContent = fmt(state.diamonds || 0);
-    getEl('hudAtk').textContent = fmt(stats.atk);
+    _setText(getEl('hudLv'), state.lv);
+    const _avTag = getEl('lockedAvatarTag'); if (_avTag) _setText(_avTag, (state.nickname && state.nickname.trim()) ? state.nickname.trim().slice(0, 6) : (JOBS[state.job] ? JOBS[state.job].name : ''));
+    _setText(getEl('hudGold'), fmt(state.gold));
+    const diaEl = getEl('hudDia'); if (diaEl) _setText(diaEl, fmt(state.diamonds || 0));
+    _setText(getEl('hudAtk'), fmt(stats.atk));
 
     const hpPct = Math.max(0, Math.min(100, (hero.hp / stats.maxHp) * 100));
-    getEl('hpBar').style.width = hpPct + '%';
-    getEl('hpText').textContent = `HP ${fmt(hero.hp)} / ${fmt(stats.maxHp)}`;
+    _setWidth(getEl('hpBar'), hpPct);
+    _setText(getEl('hpText'), `HP ${fmt(hero.hp)} / ${fmt(stats.maxHp)}`);
 
     const spPct = Math.max(0, Math.min(100, (hero.sp / stats.maxSp) * 100));
-    getEl('spBar').style.width = spPct + '%';
-    getEl('spText').textContent = `SP ${fmt(hero.sp)} / ${fmt(stats.maxSp)}`;
+    _setWidth(getEl('spBar'), spPct);
+    _setText(getEl('spText'), `SP ${fmt(hero.sp)} / ${fmt(stats.maxSp)}`);
 
     const expPct = Math.max(0, Math.min(100, (state.exp / state.expNeed) * 100));
-    getEl('expBar').style.width = expPct + '%';
-    getEl('expText').textContent = `Base ${expPct.toFixed(4)}%`;
+    _setWidth(getEl('expBar'), expPct);
+    _setText(getEl('expText'), `Base ${expPct.toFixed(4)}%`);
 
     const jobPct = Math.max(0, Math.min(100, (state.jobExp / state.jobExpNeed) * 100));
-    getEl('jobBar').style.width = jobPct + '%';
-    getEl('jobText').textContent = `Job Lv.${state.jobLv} (${jobPct.toFixed(4)}%)`;
+    _setWidth(getEl('jobBar'), jobPct);
+    _setText(getEl('jobText'), `Job Lv.${state.jobLv} (${jobPct.toFixed(4)}%)`);
 
     getEl('btnFireConv').classList.toggle('fire-on', !!state.fireConv);
     getEl('fireMode').textContent = state.fireConv ? '火屬性' : '火符';
@@ -5705,10 +5740,10 @@
   });
   setInterval(saveState, 10000);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') saveState();
+    if (document.visibilityState === 'hidden') saveState(true);
   });
-  window.addEventListener('pagehide', saveState);
-  window.addEventListener('beforeunload', saveState);
+  window.addEventListener('pagehide', () => saveState(true));
+  window.addEventListener('beforeunload', () => saveState(true));
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
   const GAME_VER = '2026-12-28-v42';
