@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-28-v22">
+<meta name="game-version" content="2026-12-28-v23">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -138,6 +138,31 @@
   }
   .cs-start-btn:active { transform: scale(0.97); }
   .cs-warn { font-size: 10.5px; text-align: center; color: #ffbe86; }
+
+  .sleep-overlay {
+    display: none; position: fixed; inset: 0; z-index: 9998;
+    background: #000; color: rgba(226, 232, 240, 0.72);
+    align-items: center; justify-content: center;
+    user-select: none; -webkit-tap-highlight-color: transparent;
+    cursor: pointer; touch-action: manipulation;
+  }
+  .sleep-overlay.show { display: flex; }
+  .sleep-box {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    padding: 16px 20px; text-align: center;
+    transition: transform 2s ease;
+  }
+  .sleep-title {
+    font-size: 14px; font-weight: 800; letter-spacing: 1px;
+    color: rgba(253, 224, 71, 0.78);
+  }
+  .sleep-sub {
+    font-size: 11px; color: rgba(148, 163, 184, 0.75);
+    font-variant-numeric: tabular-nums;
+  }
+  .sleep-hint {
+    font-size: 10px; color: rgba(100, 116, 139, 0.75); margin-top: 4px;
+  }
 
   .upd-banner {
     display: none; position: fixed; left: 50%;
@@ -814,6 +839,13 @@
         </div>
       </div>
       <button class="upd-banner" id="btnUpdBanner">🔄 發現新版本！點此立即更新（進度保留）</button>
+      <div class="sleep-overlay" id="sleepOverlay" role="button" aria-label="點擊返回遊戲畫面">
+        <div class="sleep-box" id="sleepBox">
+          <div class="sleep-title">🌙 自動掛機中</div>
+          <div class="sleep-sub" id="sleepStats">Lv.1｜HP 100%｜擊殺 0</div>
+          <div class="sleep-hint">點一下螢幕返回畫面</div>
+        </div>
+      </div>
 
       <div class="right-rail">
         <div class="locked-avatar" title="已鎖定職業">
@@ -846,6 +878,9 @@
         </button>
         <button class="rail-btn auto-on" id="btnAutoHunt" title="自動練功開關">
           <span>🤖</span><span class="rail-sub" id="autoMode">自動</span>
+        </button>
+        <button class="rail-btn" id="btnSleepMode" title="省電掛機模式">
+          <span>🌙</span><span class="rail-sub">省電</span>
         </button>
         <button class="rail-btn" id="btnPotion" title="補血紅水">
           <span>🧪</span><span class="rail-sub" id="potMode">自動</span>
@@ -5161,7 +5196,7 @@
   window.addEventListener('beforeunload', saveState);
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = '2026-12-28-v22';
+  const GAME_VER = '2026-12-28-v23';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
@@ -5200,12 +5235,46 @@
   }, 4500);
   setTimeout(() => { if (gameStarted) sbSyncPlayer(); }, 2500);
 
+  let _sleepMode = false;
+  let _sleepTick = 0;
+  function setSleepMode(on) {
+    _sleepMode = !!on;
+    const ov = document.getElementById('sleepOverlay');
+    if (ov) ov.classList.toggle('show', _sleepMode);
+    if (_sleepMode) updateSleepText();
+  }
+  function updateSleepText() {
+    const el = document.getElementById('sleepStats');
+    if (!el) return;
+    const hpPct = hero.maxHp > 0 ? Math.max(0, Math.min(100, Math.round((hero.hp / hero.maxHp) * 100))) : 100;
+    const mapNm = (MAPS[state.mapIdx] && MAPS[state.mapIdx].name.split(' (')[0]) || '';
+    el.textContent = `Lv.${state.lv}｜${mapNm}｜HP ${hpPct}%｜擊殺 ${fmt(state.totalKills)}`;
+  }
+  const _btnSleep = document.getElementById('btnSleepMode');
+  if (_btnSleep) _btnSleep.addEventListener('click', () => { sfx.unlock(); setSleepMode(true); });
+  const _sleepOv = document.getElementById('sleepOverlay');
+  if (_sleepOv) _sleepOv.addEventListener('click', () => { sfx.unlock(); setSleepMode(false); });
+  setInterval(() => {
+    if (!_sleepMode) return;
+    updateSleepText();
+    _sleepTick += 1;
+    // Gentle OLED burn-in drift every 15s
+    if (_sleepTick % 15 === 0) {
+      const box = document.getElementById('sleepBox');
+      if (box) {
+        const dx = Math.round((Math.random() - 0.5) * 44);
+        const dy = Math.round((Math.random() - 0.5) * 80);
+        box.style.transform = `translate(${dx}px, ${dy}px)`;
+      }
+    }
+  }, 1000);
+
   function loop(ts) {
     if (!lastTime) lastTime = ts;
     const dt = (ts - lastTime) / 1000;
     lastTime = ts;
     step(dt);
-    render(ts / 1000);
+    if (!_sleepMode) render(ts / 1000);
     rafId = requestAnimationFrame(loop);
   }
 
