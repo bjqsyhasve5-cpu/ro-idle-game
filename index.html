@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-28-v45">
+<meta name="game-version" content="2026-12-28-v46">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -2720,6 +2720,10 @@
   function dropFixedRoGear(kind, isBoss, isTowerBoss = false) {
     const list = RO_MOB_EQUIP_DROPS[kind] || [];
     if (!Array.isArray(state.gearBag)) state.gearBag = [];
+    const _onBagAdded = () => {
+      if (typeof window._selGearIdx === 'number' && window._selGearIdx >= 0) window._selGearIdx += 1;
+      if (openTab === 'bag') renderDrawer('bag');
+    };
     if (isBoss) {
       const pool = RO_BOSS_EQUIP_DROPS[kind] || ['solarHelm', 'orleansGlv', 'valkMantle', 'variantSh', 'moonDagger'];
       const pickKey = pool[Math.floor(Math.random() * pool.length)];
@@ -2736,6 +2740,7 @@
         state.gearBag.unshift({ ...tpl, slots: rolledSlots, lv: 1, refine: 0, cards: [], uid: Date.now() + Math.random() });
         if (typeof ensureCodex === 'function') ensureCodex();
         showToast(`👑 Boss 掉落：【${tpl.name}】(${rolledSlots}洞)`);
+        _onBagAdded();
         saveState();
       } else if (tpl) {
         showToast(`⚠️ 裝備背包已滿（${getEquipCap()}格），Boss 掉落未能收入！`);
@@ -2759,6 +2764,7 @@
             state.gearBag.unshift({ ...mTpl, slots: mSlots, lv: 1, refine: 0, cards: [], uid: Date.now() + Math.random() });
             if (typeof ensureCodex === 'function') ensureCodex();
             showToast(`🌌 極稀有神裝掉落：【${mTpl.name}】(${mSlots}洞)！`);
+            _onBagAdded();
             saveState();
           } else {
             showToast(`⚠️ 裝備背包已滿（${getEquipCap()}格），神裝掉落未能收入！`);
@@ -2785,6 +2791,7 @@
           state.gearBag.unshift({ ...tpl, slots: rolledSlots, lv: 1, refine: 0, cards: [], uid: Date.now() + Math.random() });
           if (typeof ensureCodex === 'function') ensureCodex();
           showToast(`🎁 掉落裝備：【${tpl.name}】(${rolledSlots}洞，已放入背包)`);
+          _onBagAdded();
           saveState();
         } else {
           showToast(`⚠️ 裝備背包已滿（${getEquipCap()}格），可擴充或開啟自動賣裝`);
@@ -5940,7 +5947,7 @@
   window.addEventListener('beforeunload', () => saveState(true));
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = '2026-12-28-v45';
+  const GAME_VER = '2026-12-28-v46';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
