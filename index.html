@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-28-v64">
+<meta name="game-version" content="2026-12-29-v65">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -2824,7 +2824,7 @@
     const _res = {
       atk, physAtk: Math.floor(physRaw), matk: Math.floor(matkRaw),
       maxHp, maxSp, spRegen, potionMult, hit, flee, perfectDodge,
-      def, mdef, maxWeight, castRed, aspdMult, critRate, critMult, jb, moveSpeedMult, rangeBonus, cHpRegen, cUndeadRes, cShadowArmor, cHolyArmor, cSpLeech, cMeteorProc, totalCards: allCardNames.length, mythicCount, titleBonus: _tb
+      def, mdef, maxWeight, castRed, aspdMult, critRate, critMult, jb, moveSpeedMult, rangeBonus, cHpRegen, cUndeadRes, cShadowArmor, cHolyArmor, cSpLeech, cMeteorProc, totalCards: allCardNames.length, mythicCount, titleBonus: _tb, cxAtkPct: (cx.atkPct !== undefined ? cx.atkPct : cx.cardN * 3), cxHpPct: (cx.hpPct !== undefined ? cx.hpPct : cx.cardN * 3), cxAllStat: cx.allStat, extraAllStat: allB
     };
     _statsCache = _res; _statsCacheTs = _now; _statsCacheKey = _key;
     return _res;
@@ -4598,9 +4598,15 @@
       const leftCol = document.createElement('div'); leftCol.className = 'ro-col';
       const rightCol = document.createElement('div'); rightCol.className = 'ro-col';
 
+      if ((d.cxAllStat || 0) > 0 || (d.cxAtkPct || 0) > 0) {
+        const cxLine = document.createElement('div');
+        cxLine.style.cssText = 'font-size:10.5px;color:#fde68a;padding:2px 4px;font-weight:800;background:rgba(120,53,15,0.28);border:1px solid rgba(251,191,36,0.35);border-radius:6px;margin-bottom:4px;';
+        cxLine.textContent = `📚 圖鑑永久加成：攻+${d.cxAtkPct || 0}%｜血+${d.cxHpPct || 0}%｜全能力+${d.cxAllStat || 0}`;
+        body.appendChild(cxLine);
+      }
       [['str','STR'],['agi','AGI'],['vit','VIT'],['int','INT'],['dex','DEX'],['luk','LUK']].forEach(([k, lbl]) => {
         const cost = statCost(st[k]);
-        const bonus = d.jb[k] || 0;
+        const bonus = (d.jb[k] || 0) + (d.extraAllStat || 0);
         const r = document.createElement('div'); r.className = 'ro-left-row';
         r.innerHTML = `<span class="ro-k">${lbl}</span><span class="ro-v">${st[k]}<span style="color:#7dffb2;font-size:10px">${bonus > 0 ? `+${bonus}` : ''}</span></span><button class="ro-arrow" style="width:auto;padding:0 6px;font-size:10px" ${state.statPoints >= cost ? '' : 'disabled'}>+${cost}</button>`;
         r.querySelector('button').addEventListener('click', () => {
@@ -5194,12 +5200,19 @@
             if (hasFree('acc2')) return 'acc2';
             return 'acc1';
           };
+          const cardCounts = {};
+          const cardOrder = [];
           state.cards.forEach((cn) => {
+            if (!cardCounts[cn]) { cardCounts[cn] = 0; cardOrder.push(cn); }
+            cardCounts[cn] += 1;
+          });
+          cardOrder.forEach((cn) => {
+            const cnt = cardCounts[cn];
             const cd = RO_CARDS[cn];
             const sName = cd ? (slotLblC[cd.slot] || cd.slot) : '未知';
             const cc = document.createElement('div'); cc.className = 'card';
             cc.style.cursor = 'pointer';
-            cc.innerHTML = `<div class="card-info"><div class="card-title">🃏 ${cn} <span style="font-size:10px;color:#7dd3fc;">[限：${sName}]</span></div><div class="card-desc">${cd ? cd.desc : '魔物卡片（點擊自動選擇裝備部位）'}</div></div><button class="action-btn" style="padding:5px 10px;font-size:11px">插卡</button>`;
+            cc.innerHTML = `<div class="card-info"><div class="card-title">🃏 ${cn}${cnt > 1 ? ` <span style="color:#ffd452;font-weight:900;">×${cnt}</span>` : ''} <span style="font-size:10px;color:#7dd3fc;">[限：${sName}]</span></div><div class="card-desc">${cd ? cd.desc : '魔物卡片（點擊自動選擇裝備部位）'}</div></div><button class="action-btn" style="padding:5px 10px;font-size:11px">插卡</button>`;
             const jump = () => {
               sfx.unlock();
               if (!cd) { showToast('此卡片尚未設定部位'); return; }
@@ -6118,22 +6131,29 @@
           } else if (sbMarketRows.length === 0) {
             const em = document.createElement('div');
             em.style.cssText = 'font-size:11.5px;color:#9db0c5;text-align:center;padding:16px;';
-            em.textContent = '目前沒有玩家上架中的裝備，可點「我的上架」搶先掛單！';
+            em.textContent = '目前沒有玩家上架中的裝備或卡片，可點「我的上架」搶先掛單！';
             body.appendChild(em);
           } else {
             sbMarketRows.forEach(lst => {
               const it = lst.item_json || {};
+              const isCard = !!it.isCard && !!(it.cardName || it.name);
+              const cName = it.cardName || it.name;
               const isMine = lst.seller_id === state.playerId;
-              const canBuy = !isMine && (state.diamonds || 0) >= lst.price && (state.gearBag || []).length < 24;
+              const canBuy = !isMine && (state.diamonds || 0) >= lst.price && (isCard || (state.gearBag || []).length < 24);
               const c = document.createElement('div'); c.className = 'card';
-              const jobOk = canEquipJob(it);
-              c.innerHTML = `<div class="card-info"><div class="card-title">${it.refine ? `<span style="color:#ffd452;">+${it.refine}</span> ` : ''}${it.name || '裝備'}</div><div class="card-desc">賣家：${lst.seller_name || '旅人'}${isMine ? ' (你)' : ''}｜${it.baseAtk ? `攻+${it.baseAtk} ` : ''}${it.baseDef ? `防+${it.baseDef} ` : ''}${it.baseHp ? `血+${it.baseHp}` : ''}${jobOk ? '' : ' <span style="color:#f87171;">（職業不符）</span>'}</div></div><button class="action-btn" ${canBuy ? '' : 'disabled'}>${isMine ? '我的' : '購買'}<br><span style="font-size:10px">💎 ${lst.price}</span></button>`;
+              const jobOk = isCard ? true : canEquipJob(it);
+              const descTxt = isCard
+                ? `${it.desc || (RO_CARDS[cName] ? RO_CARDS[cName].desc : '魔物卡片')}｜售價 <b style="color:#67e8f9;">💎${lst.price}</b>`
+                : `${it.atk ? `ATK+${it.atk} ` : ''}${it.def ? `DEF+${it.def} ` : ''}${it.hp ? `HP+${it.hp} ` : ''}${!jobOk ? '<span style="color:#fca5a5;">(非本職)</span> ' : ''}｜售價 <b style="color:#67e8f9;">💎${lst.price}</b>`;
+              c.innerHTML = `<div class="card-info"><div class="card-title">${isCard ? '🃏 ' : (it.refine ? `<span style="color:#ffd452;">+${it.refine}</span> ` : '')}${isCard ? cName : (it.name || '裝備')} <span style="font-size:10px;color:#93c5fd;">[${lst.seller_name || '玩家'}]</span></div><div class="card-desc">${descTxt}</div></div><button class="action-btn" ${canBuy ? '' : 'disabled'}>${isMine ? '我的' : '購買'}</button>`;
               c.querySelector('button').addEventListener('click', async () => {
                 sfx.unlock();
                 if (isMine) return;
                 if ((state.diamonds || 0) < lst.price) { showToast('鑽石不足'); return; }
-                if (!Array.isArray(state.gearBag)) state.gearBag = [];
-                if (state.gearBag.length >= 24) { showToast('裝備背包已滿（上限 24）'); return; }
+                if (!isCard) {
+                  if (!Array.isArray(state.gearBag)) state.gearBag = [];
+                  if (state.gearBag.length >= 24) { showToast('裝備背包已滿（上限 24）'); return; }
+                }
                 try {
                   const patched = await sbFetch(`/market_listings?id=eq.${lst.id}&status=eq.active`, {
                     method: 'PATCH',
@@ -6145,9 +6165,17 @@
                     await sbLoadMarket(); renderDrawer('market'); return;
                   }
                   state.diamonds -= lst.price;
-                  state.gearBag.unshift({ ...it, uid: Date.now() + Math.random() });
-                  sfx.enhance(true);
-                  showToast(`💎 已購得【${it.name}】，已放入裝備背包`);
+                  if (isCard) {
+                    if (!Array.isArray(state.cards)) state.cards = [];
+                    state.cards.push(cName);
+                    ensureCodex();
+                    sfx.enhance(true);
+                    showToast(`💎 已購得卡片【${cName}】，已放入卡片背包`);
+                  } else {
+                    state.gearBag.unshift({ ...it, uid: Date.now() + Math.random() });
+                    sfx.enhance(true);
+                    showToast(`💎 已購得【${it.name}】，已放入裝備背包`);
+                  }
                   saveState(); updateHud();
                   await sbSyncPlayer(); await sbLoadMarket();
                   renderDrawer('market');
@@ -6189,15 +6217,25 @@
             c.innerHTML = `<div class="card-info"><div class="card-title">[上架中] ${it.refine ? `+${it.refine} ` : ''}${it.name || '裝備'}</div><div class="card-desc">定價 💎${lst.price}｜抽成 10%（-${fee}）→ 實拿 <b style="color:#4ade80;">💎${net}</b></div></div><button class="action-btn secondary" style="padding:5px 9px;font-size:10.5px;">下架領回</button>`;
             c.querySelector('button').addEventListener('click', async () => {
               sfx.unlock();
-              if (!Array.isArray(state.gearBag)) state.gearBag = [];
-              if (state.gearBag.length >= 24) { showToast('裝備背包已滿，無法領回'); return; }
+              const isCardL = !!it.isCard && !!(it.cardName || it.name);
+              const cNameL = it.cardName || it.name;
+              if (!isCardL) {
+                if (!Array.isArray(state.gearBag)) state.gearBag = [];
+                if (state.gearBag.length >= 24) { showToast('裝備背包已滿，無法領回'); return; }
+              }
               try {
                 await sbFetch(`/market_listings?id=eq.${lst.id}&status=eq.active`, {
                   method: 'PATCH',
                   body: JSON.stringify({ status: 'cancelled' })
                 });
-                state.gearBag.unshift({ ...it, uid: Date.now() + Math.random() });
-                sfx.coin(); showToast(`已下架並領回【${it.name}】`);
+                if (isCardL) {
+                  if (!Array.isArray(state.cards)) state.cards = [];
+                  state.cards.push(cNameL);
+                  sfx.coin(); showToast(`已下架並領回卡片【${cNameL}】`);
+                } else {
+                  state.gearBag.unshift({ ...it, uid: Date.now() + Math.random() });
+                  sfx.coin(); showToast(`已下架並領回【${it.name}】`);
+                }
                 saveState(); updateHud();
                 await sbLoadMarket(); renderDrawer('market');
               } catch (err) {
@@ -6248,6 +6286,67 @@
                   state.gearBag.splice(bIdx, 1);
                   sfx.coin();
                   showToast(`已上架【${it.name}】定價 💎${p}（成交抽 10% 扣 💎${calcMarketFee(p)}）`);
+                  saveState(); updateHud();
+                  await sbLoadMarket(); renderDrawer('market');
+                } catch (err) {
+                  showToast('上架失敗：' + (err.message || '請確認已執行建表 SQL'));
+                }
+              });
+              body.appendChild(c);
+            });
+          }
+
+          // List cards from state.cards
+          const cardBagTitle = document.createElement('div');
+          cardBagTitle.style.cssText = 'font-size:11px;font-weight:800;color:#c4b5fd;padding:8px 2px 0;';
+          cardBagTitle.textContent = '選擇背包卡片上架（最低定價 💎2）：';
+          body.appendChild(cardBagTitle);
+          if (!Array.isArray(state.cards) || state.cards.length === 0) {
+            const emc = document.createElement('div');
+            emc.style.cssText = 'font-size:11px;color:#9db0c5;text-align:center;padding:8px;';
+            emc.textContent = '目前背包沒有可上架的魔物卡片。';
+            body.appendChild(emc);
+          } else {
+            const mCardCnt = {};
+            const mCardOrd = [];
+            state.cards.forEach(cn => {
+              if (!mCardCnt[cn]) { mCardCnt[cn] = 0; mCardOrd.push(cn); }
+              mCardCnt[cn] += 1;
+            });
+            mCardOrd.forEach(cn => {
+              const cnt = mCardCnt[cn];
+              const cd = RO_CARDS[cn];
+              const defPrice = 10;
+              const c = document.createElement('div'); c.className = 'card';
+              c.innerHTML = `<div class="card-info"><div class="card-title">🃏 ${cn}${cnt > 1 ? ` <span style="color:#ffd452;font-weight:900;">×${cnt}</span>` : ''}</div><div class="card-desc">${cd ? cd.desc : '魔物卡片'}｜<span class="fee-preview">定價 💎${defPrice} → 扣 💎${calcMarketFee(defPrice)} → 實拿 💎${defPrice - calcMarketFee(defPrice)}</span></div></div><div style="display:flex;gap:4px;align-items:center;"><input type="number" class="qty-input" min="2" max="99999" value="${defPrice}" style="width:52px;" /><button class="action-btn" style="padding:5px 8px;font-size:10.5px;">上架</button></div>`;
+              const inp = c.querySelector('input');
+              const preview = c.querySelector('.fee-preview');
+              inp.addEventListener('input', () => {
+                const p = Math.max(2, Math.floor(Number(inp.value) || 2));
+                const f = calcMarketFee(p);
+                preview.textContent = `定價 💎${p} → 扣 💎${f} → 實拿 💎${p - f}`;
+              });
+              c.querySelector('button').addEventListener('click', async () => {
+                sfx.unlock();
+                const rmIdx = state.cards.indexOf(cn);
+                if (rmIdx < 0) { showToast('卡片數量不足'); return; }
+                const p = Math.max(2, Math.min(99999, Math.floor(Number(inp.value) || 2)));
+                const itemCopy = { isCard: true, cardName: cn, name: cn, slot: cd ? cd.slot : '', desc: cd ? cd.desc : '魔物卡片' };
+                try {
+                  await sbSyncPlayer();
+                  await sbFetch('/market_listings', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                      seller_id: state.playerId,
+                      seller_name: state.nickname || '旅人',
+                      item_json: itemCopy,
+                      price: p,
+                      status: 'active'
+                    })
+                  });
+                  state.cards.splice(rmIdx, 1);
+                  sfx.coin();
+                  showToast(`已上架卡片【${cn}】定價 💎${p}（成交抽 10% 扣 💎${calcMarketFee(p)}）`);
                   saveState(); updateHud();
                   await sbLoadMarket(); renderDrawer('market');
                 } catch (err) {
@@ -6763,7 +6862,7 @@
   window.addEventListener('beforeunload', () => saveState(true));
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = '2026-12-28-v64';
+  const GAME_VER = '2026-12-29-v65';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
