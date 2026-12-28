@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-28-v23">
+<meta name="game-version" content="2026-12-28-v28">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -208,7 +208,7 @@
     position: absolute; top: 0; left: 0; right: 0;
     padding: calc(env(safe-area-inset-top, 0px) + 10px) 10px 8px;
     display: flex; flex-direction: column; gap: 6px;
-    pointer-events: none; z-index: 10;
+    pointer-events: none; z-index: 16;
     background: linear-gradient(180deg, rgba(10,14,18,0.68) 0%, rgba(10,14,18,0) 100%);
   }
   .top-row {
@@ -438,10 +438,16 @@
 
   /* Right floating action rail (locked class avatar + skill CDs + burst + potion) */
   .right-rail {
-    position: absolute; right: 6px; top: 53%;
-    transform: translateY(-50%) scale(var(--rail-scale, 1));
+    position: absolute; right: 6px; top: 56%;
+    transform: translateY(-50%) scale(var(--rail-scale, 0.9));
     transform-origin: right center;
-    display: flex; flex-direction: column; gap: 7px; z-index: 12; align-items: center;
+    display: flex; flex-direction: column; gap: 5px; z-index: 12; align-items: center;
+  }
+  @media (max-height: 760px) {
+    .right-rail { top: 57%; transform: translateY(-50%) scale(0.80); }
+  }
+  @media (max-height: 680px) {
+    .right-rail { top: 58%; transform: translateY(-50%) scale(0.72); }
   }
   .top-hud {
     transform-origin: top center;
@@ -827,6 +833,7 @@
           <div class="stat-chip atk">⚔️ <span id="hudAtk">0</span></div>
           <button class="boss-btn waiting" id="btnBossChallenge">Boss 0/10</button>
           <button class="hud-pill-btn" id="btnRankQuick" style="height:24px;padding:0 8px;font-size:10.5px;background:linear-gradient(135deg,rgba(146,64,14,0.92),rgba(202,138,4,0.92));border-color:rgba(253,224,71,0.85);pointer-events:auto;" title="真實玩家排行榜">🏆 排行</button>
+          <button class="hud-pill-btn" id="btnDiaShopQuick" style="height:24px;padding:0 8px;font-size:10.5px;background:linear-gradient(135deg,rgba(3,105,161,0.94),rgba(14,165,233,0.92));border-color:rgba(125,211,252,0.9);pointer-events:auto;" title="鑽石商店">💎 鑽石</button>
         </div>
         <div class="buff-bar" id="buffBar" aria-label="狀態欄"></div>
         <button class="hud-pill-btn" id="btnTowerAuto" style="display:none;align-self:center;height:24px;padding:0 10px;font-size:10.5px;pointer-events:auto;" title="開關自動連續闖關">🔁 連闖：關</button>
@@ -1599,6 +1606,10 @@
     if (!state.jobLocked) return;
     try {
       state.lastSaveTime = Date.now();
+      if (typeof hero !== 'undefined' && hero) {
+        state.baseExpPotTimer = Math.max(0, hero.baseExpPotTimer || 0);
+        state.jobExpPotTimer = Math.max(0, hero.jobExpPotTimer || 0);
+      }
       localStorage.setItem(SAVE_KEY, JSON.stringify(state));
     } catch (_) {}
   }
@@ -2049,7 +2060,7 @@
     targetId: null,
     callout: null, calloutTimer: 0,
     auraTimer: 0, castRing: 0, castBar: 0, castBarMax: 0.45, pendingCast: null, potCd: 0, itemCd: 0, equipCd: 0,
-    endureTimer: 0, safetyHits: 0, safetyTimer: 0, concTimer: 0, magnumBuffTimer: 0, buffCd: 0, extraSkCd: 1.5, aspdPotTimer: 0, aspdPotMult: 1.0
+    endureTimer: 0, safetyHits: 0, safetyTimer: 0, concTimer: 0, magnumBuffTimer: 0, buffCd: 0, extraSkCd: 1.5, aspdPotTimer: 0, aspdPotMult: 1.0, baseExpPotTimer: Math.max(0, state.baseExpPotTimer || 0), jobExpPotTimer: Math.max(0, state.jobExpPotTimer || 0)
   };
   let enemies = [], projectiles = [], effects = [], floaters = [], coins = [];
   let activeBoss = null, shakeMag = 0, hitstopTimer = 0, spawnTimer = 0.2;
@@ -2189,7 +2200,8 @@
     const db = RO_MOBS[e.kind] || RO_MOBS.slime;
     const baseEx = e.isBoss ? db.baseExp * 8 : (e.baseExp || db.baseExp);
     const jobEx = e.isBoss ? db.jobExp * 8 : (e.jobExp || db.jobExp);
-    state.exp += Math.max(1, Math.floor(baseEx / getBaseExpPaceDiv(state.lv))); state.jobExp += Math.max(1, Math.floor(jobEx / getJobExpPaceDiv(state.jobLv, state.advJob))); state.totalKills += 1;
+    const bPotM = hero.baseExpPotTimer > 0 ? 5 : 1; const jPotM = hero.jobExpPotTimer > 0 ? 5 : 1;
+    state.exp += Math.max(1, Math.floor((baseEx / getBaseExpPaceDiv(state.lv)) * bPotM)); state.jobExp += Math.max(1, Math.floor((jobEx / getJobExpPaceDiv(state.jobLv, state.advJob)) * jPotM)); state.totalKills += 1;
     // Authentic 星境: earn 星幣 by selling monster loot drops!
     if (!state.loot) state.loot = {};
     const drops = RO_MOB_DROPS[e.kind] || [];
@@ -2559,6 +2571,8 @@
     if (hero.concTimer > 0) hero.concTimer = Math.max(0, hero.concTimer - dt);
     if (hero.magnumBuffTimer > 0) hero.magnumBuffTimer = Math.max(0, hero.magnumBuffTimer - dt);
     if (hero.aspdPotTimer > 0) hero.aspdPotTimer = Math.max(0, hero.aspdPotTimer - dt);
+    if (hero.baseExpPotTimer > 0) hero.baseExpPotTimer = Math.max(0, hero.baseExpPotTimer - dt);
+    if (hero.jobExpPotTimer > 0) hero.jobExpPotTimer = Math.max(0, hero.jobExpPotTimer - dt);
     if (hero.buffCd > 0) hero.buffCd = Math.max(0, hero.buffCd - dt);
     if (hero.extraSkCd > 0) hero.extraSkCd = Math.max(0, hero.extraSkCd - dt);
     if (hero.potCd > 0) hero.potCd = Math.max(0, hero.potCd - dt);
@@ -3366,7 +3380,9 @@
       concPot: { ico: '⚡', lbl: '疾風', qty: () => (state.itemInv && state.itemInv.concPot) || 0 },
       awakPot: { ico: '🔥', lbl: '狂速', qty: () => (state.itemInv && state.itemInv.awakPot) || 0 },
       flyWing: { ico: '🦋', lbl: '瞬移', qty: () => (state.itemInv && state.itemInv.flyWing) || 0 },
-      bWing:   { ico: '✨', lbl: '回城', qty: () => (state.itemInv && state.itemInv.bWing) || 0 }
+      bWing:   { ico: '✨', lbl: '回城', qty: () => (state.itemInv && state.itemInv.bWing) || 0 },
+      exp5Base:{ ico: '📘', lbl: '5xB',  qty: () => (state.itemInv && state.itemInv.exp5Base) || 0 },
+      exp5Job: { ico: '📗', lbl: '5xJ',  qty: () => (state.itemInv && state.itemInv.exp5Job) || 0 }
     };
     const tree = RO_SKILL_TREE[state.job] || [];
     for (let i = 0; i < 4; i++) {
@@ -3430,6 +3446,12 @@
       if (hero.aspdPotTimer > 0) {
         const isAwak = (hero.aspdPotMult || 1) >= 1.15;
         activeBuffs.push({ kind: 'item', ico: isAwak ? '🔥' : '⚡', name: isAwak ? '狂速藥水' : '疾風藥水', t: fmtBuffTime(hero.aspdPotTimer) });
+      }
+      if (hero.baseExpPotTimer > 0) {
+        activeBuffs.push({ kind: 'item', ico: '📘', name: '5xBase', t: fmtBuffTime(hero.baseExpPotTimer) });
+      }
+      if (hero.jobExpPotTimer > 0) {
+        activeBuffs.push({ kind: 'item', ico: '📗', name: '5xJob', t: fmtBuffTime(hero.jobExpPotTimer) });
       }
       if (state.fireConv) {
         activeBuffs.push({ kind: 'item', ico: '🔥', name: '火符', t: 'ON' });
@@ -3859,7 +3881,9 @@
           { id: 'concPot', name: '疾風藥水', short: '疾風', ico: '⚡', desc: '30分鐘 攻速+10%', qty: state.itemInv.concPot || 0 },
           { id: 'awakPot', name: '狂速藥水', short: '狂速', ico: '🔥', desc: '30分鐘 攻速+15%', qty: state.itemInv.awakPot || 0 },
           { id: 'flyWing', name: '瞬移卷軸', short: '瞬移', ico: '🦋', desc: '隨機瞬移脫離怪群', qty: state.itemInv.flyWing || 0 },
-          { id: 'bWing',   name: '回城卷軸', short: '回城', ico: '✨', desc: '傳送返回星耀王都', qty: state.itemInv.bWing || 0 }
+          { id: 'bWing',    name: '回城卷軸',        short: '回城', ico: '✨', desc: '傳送返回星耀王都',   qty: state.itemInv.bWing || 0 },
+          { id: 'exp5Base', name: '5倍Base經驗藥水', short: '5xBase', ico: '📘', desc: '1小時 Base 經驗 ×5', qty: state.itemInv.exp5Base || 0 },
+          { id: 'exp5Job',  name: '5倍Job經驗藥水',  short: '5xJob',  ico: '📗', desc: '1小時 Job 經驗 ×5',  qty: state.itemInv.exp5Job || 0 }
         ];
         if (!window._selItemId) window._selItemId = list[0].id;
         const grid = document.createElement('div'); grid.className = 'ro-inv-grid';
@@ -4025,14 +4049,14 @@
         }
       }
     } else if (tab === 'shop') {
-      if (!window._shopCat || window._shopCat === 'market') window._shopCat = 'tool';
+      if (!window._shopCat || window._shopCat === 'market' || window._shopCat === 'topup') window._shopCat = 'tool';
       const cat = window._shopCat;
       titleEl.textContent = `🏪 星境商店（星幣：${fmt(state.gold)}）`;
 
       const row = document.createElement('div');
       row.className = 'shop-cat-row';
-      row.style.gridTemplateColumns = 'repeat(5, 1fr)';
-      [['tool','道具'],['weapon','武器'],['armor','防具'],['sell','賣出'],['topup','💎儲值']].forEach(([k, lbl]) => {
+      row.style.gridTemplateColumns = 'repeat(4, 1fr)';
+      [['tool','道具'],['weapon','武器'],['armor','防具'],['sell','賣出']].forEach(([k, lbl]) => {
         const b = document.createElement('button');
         b.className = 'shop-cat-btn' + (cat === k ? ' active' : '');
         b.textContent = lbl;
@@ -4097,7 +4121,7 @@
               state.potInv[it.id] = (state.potInv[it.id] || 0) + buyN;
               state.potions = totalPots();
             }
-            else if (it.id === 'concPot' || it.id === 'awakPot' || it.id === 'flyWing' || it.id === 'bWing') {
+            else if (it.id === 'concPot' || it.id === 'awakPot' || it.id === 'flyWing' || it.id === 'bWing' || it.id === 'exp5Base' || it.id === 'exp5Job') {
               if (!state.itemInv) state.itemInv = { concPot: 0, awakPot: 0, flyWing: 0, bWing: 0 };
               state.itemInv[it.id] = (state.itemInv[it.id] || 0) + buyN;
             }
@@ -4161,18 +4185,6 @@
           });
           body.appendChild(card);
         });
-      } else if (cat === 'topup') {
-        const c = document.createElement('div');
-        c.className = 'card';
-        c.style.cssText = 'flex-direction:column;align-items:center;text-align:center;padding:24px 16px;gap:8px;';
-        c.innerHTML = `
-          <div style="font-size:28px;">🚧</div>
-          <div class="card-title" style="font-size:15px;color:#ffe7a3;">尚未更新</div>
-          <div class="card-desc" style="font-size:11.5px;line-height:1.5;color:#cbd5e1;">
-            鑽石儲值功能尚未開放，待後續串接後台金流後更新。<br>目前持有鑽石：<strong style="color:#7dd3fc;">💎 ${state.diamonds || 0}</strong>
-          </div>
-        `;
-        body.appendChild(c);
       } else {
         const loot = state.loot || {};
         const keys = Object.keys(loot).filter(k => loot[k] > 0 && RO_LOOT[k]);
@@ -4593,6 +4605,84 @@
         });
         body.appendChild(retBtn);
       }
+    } else if (tab === 'diaShop') {
+      titleEl.textContent = `💎 鑽石商店（持有：${fmt(state.diamonds || 0)}）`;
+
+      const potTitle = document.createElement('div');
+      potTitle.style.cssText = 'font-size:11px;font-weight:800;color:#ffe7a3;padding:0 2px;display:flex;justify-content:space-between;align-items:center;';
+      potTitle.innerHTML = `<span>🧪 經驗加倍藥水（1 小時）</span><span style="font-size:10px;color:#cbd5e1;font-weight:600;">星幣：${fmt(state.gold || 0)}</span>`;
+      body.appendChild(potTitle);
+
+      const diaPots = [
+        { id: 'exp5Base', ico: '📘', name: '5倍Base經驗藥水', price: 150000, desc: '1 小時內獲得 Base 經驗 ×5（可至背包／快捷鍵使用）' },
+        { id: 'exp5Job',  ico: '📗', name: '5倍Job經驗藥水',  price: 150000, desc: '1 小時內獲得 Job 經驗 ×5（可至背包／快捷鍵使用）' }
+      ];
+      diaPots.forEach(p => {
+        const owned = (state.itemInv && state.itemInv[p.id]) || 0;
+        const card = document.createElement('div'); card.className = 'card';
+        card.style.cssText = 'flex-direction:column;align-items:stretch;gap:6px;';
+        card.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+            <div class="card-info">
+              <div class="card-title">${p.ico} ${p.name} <span style="font-size:10.5px;color:#7dd3fc;font-weight:600;">持有 ${fmt(owned)}</span></div>
+              <div class="card-desc">${p.desc}</div>
+            </div>
+            <div style="font-size:11px;font-weight:800;color:#ffe7a3;white-space:nowrap;">${fmt(p.price)} 星幣</div>
+          </div>
+          <div style="display:flex;gap:5px;">
+            <button class="action-btn" data-qty="1" style="flex:1;padding:5px 0;font-size:11px;">買 ×1</button>
+            <button class="action-btn" data-qty="5" style="flex:1;padding:5px 0;font-size:11px;">買 ×5</button>
+            <button class="action-btn" data-qty="10" style="flex:1;padding:5px 0;font-size:11px;">買 ×10</button>
+          </div>
+        `;
+        card.querySelectorAll('button[data-qty]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            sfx.unlock();
+            const q = Number(btn.dataset.qty) || 1;
+            const total = p.price * q;
+            if ((state.gold || 0) < total) {
+              showToast(`星幣不足（需要 ${fmt(total)} 星幣）`);
+              return;
+            }
+            state.gold -= total;
+            if (!state.itemInv) state.itemInv = { concPot: 0, awakPot: 0, flyWing: 0, bWing: 0 };
+            state.itemInv[p.id] = (state.itemInv[p.id] || 0) + q;
+            sfx.coin();
+            showToast(`已購買 ${p.name} ×${q}`);
+            saveState();
+            updateHud();
+            renderDrawer('diaShop');
+          });
+        });
+        body.appendChild(card);
+      });
+
+      const svcTitle = document.createElement('div');
+      svcTitle.style.marginTop = '4px';
+      svcTitle.style.cssText = 'font-size:11px;font-weight:800;color:#7dd3fc;padding:0 2px;';
+      svcTitle.textContent = '鑽石功能服務（各 10 鑽）';
+      body.appendChild(svcTitle);
+
+      const s1 = document.createElement('div'); s1.className = 'card';
+      s1.innerHTML = `<div class="card-info"><div class="card-title">📊 重置六大素質</div><div class="card-desc">退還全部已花費的素質點數</div></div><button class="action-btn">前往<br><span style="font-size:10px">💎 10</span></button>`;
+      s1.querySelector('button').addEventListener('click', () => { sfx.unlock(); renderDrawer('stats'); });
+      body.appendChild(s1);
+
+      const s2 = document.createElement('div'); s2.className = 'card';
+      s2.innerHTML = `<div class="card-info"><div class="card-title">✨ 重置所有技能</div><div class="card-desc">清空已學技能並退還全部技能點數</div></div><button class="action-btn">前往<br><span style="font-size:10px">💎 10</span></button>`;
+      s2.querySelector('button').addEventListener('click', () => { sfx.unlock(); renderDrawer('skills'); });
+      body.appendChild(s2);
+
+      const topCard = document.createElement('div'); topCard.className = 'card';
+      topCard.style.cssText = 'flex-direction:column;align-items:center;text-align:center;padding:20px 14px;gap:6px;margin-top:4px;';
+      topCard.innerHTML = `
+        <div style="font-size:26px;">🚧</div>
+        <div class="card-title" style="font-size:14.5px;color:#ffe7a3;">現金儲值：尚未更新</div>
+        <div class="card-desc" style="font-size:11px;line-height:1.5;color:#cbd5e1;">
+          鑽石儲值功能尚未開放，待後續串接後台金流後更新。<br>目前持有鑽石：<strong style="color:#7dd3fc;">💎 ${fmt(state.diamonds || 0)}</strong>
+        </div>
+      `;
+      body.appendChild(topCard);
     } else if (tab === 'market') {
       titleEl.textContent = `⚖️ 星鑽交易所（💎 ${fmt(state.diamonds || 0)}）`;
 
@@ -4927,6 +5017,8 @@
     state.itemInv[id] -= 1; hero.itemCd = 1.0;
     if (id === 'concPot') { hero.aspdPotTimer = 1800; hero.aspdPotMult = 1.10; showToast('疾風藥水：ASPD +10%（30分鐘）'); }
     else if (id === 'awakPot') { hero.aspdPotTimer = 1800; hero.aspdPotMult = 1.15; showToast('狂速藥水：ASPD +15%（30分鐘）'); }
+    else if (id === 'exp5Base') { hero.baseExpPotTimer = 3600; showToast('📘 5倍Base經驗藥水：1小時內 Base 經驗 ×5！'); }
+    else if (id === 'exp5Job') { hero.jobExpPotTimer = 3600; showToast('📗 5倍Job經驗藥水：1小時內 Job 經驗 ×5！'); }
     else if (id === 'flyWing') { hero.x = 60 + Math.random() * (W - 140); hero.y = 160 + Math.random() * (H - 250); showToast('已使用瞬移卷軸瞬移！'); }
     else if (id === 'bWing') { _towerNextTimer = 0; state.mapIdx = 0; activeBoss = null; enemies = []; hero.x = W * 0.5; hero.y = H * 0.58; hero.tx = null; hero.ty = null; hero.targetId = null; showToast('已使用回城卷軸返回星耀王都！'); }
     sfx.heal(); saveState();
@@ -4956,7 +5048,7 @@
   function getHotbarSlotLabel(slot) {
     if (!slot) return '空';
     if (slot.kind === 'item') {
-      const m = { redPot:'紅水', oraPot:'橙水', yelPot:'黃水', whtPot:'白水', concPot:'疾風', awakPot:'狂速', flyWing:'瞬移', bWing:'回城' };
+      const m = { redPot:'紅水', oraPot:'橙水', yelPot:'黃水', whtPot:'白水', concPot:'疾風', awakPot:'狂速', flyWing:'瞬移', bWing:'回城', exp5Base:'5xBase', exp5Job:'5xJob' };
       return m[slot.id] || slot.id;
     }
     const sk = (RO_SKILL_TREE[state.job] || []).find(t => t.id === slot.id);
@@ -5183,6 +5275,7 @@
     }
     saveState(); updateHud();
   });
+  document.getElementById('btnDiaShopQuick').addEventListener('click', () => { sfx.unlock(); openDrawer('diaShop'); });
   document.getElementById('btnRankQuick').addEventListener('click', async () => {
     sfx.unlock(); openDrawer('rank');
     await sbSyncPlayer(); await sbLoadLeaderboard(window._rankSort || 'lv');
@@ -5196,7 +5289,7 @@
   window.addEventListener('beforeunload', saveState);
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = '2026-12-28-v23';
+  const GAME_VER = '2026-12-28-v28';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
