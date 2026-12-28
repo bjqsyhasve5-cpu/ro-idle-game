@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-28-v59">
+<meta name="game-version" content="2026-12-28-v64">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -1633,38 +1633,41 @@
     if (pts >= 1200) return { name: '白銀', color: '#cbd5e1' };
     return { name: '青銅', color: '#d97706' };
   }
-  function getArenaOpponents() {
-    const my = getStats();
+  function getArenaOpponents(excludeIds = []) {
     const others = (typeof sbRankRows !== 'undefined' && Array.isArray(sbRankRows))
       ? sbRankRows.filter(p => p && p.id !== state.playerId && (p.atk || 0) > 0)
       : [];
-    const picks = [];
-    if (others.length > 0) {
-      const sorted = [...others].sort((a, b) => Math.abs((a.atk || 0) - my.atk) - Math.abs((b.atk || 0) - my.atk));
-      const pool = sorted.slice(0, Math.min(10, sorted.length));
-      for (let i = 0; i < 3 && pool.length > 0; i++) {
-        const idx = Math.floor(Math.random() * pool.length);
-        const p = pool.splice(idx, 1)[0];
-        const sj = p.save_json || {};
-        picks.push({
-          id: p.id,
-          name: p.nickname || '神秘旅人',
-          job: p.job || 'sword',
-          adv_job: p.adv_job || null,
-          reborn: !!sj.reborn,
-          lastSeen: p.last_seen || null,
-          lv: p.lv || 1,
-          atk: Math.max(1, p.atk || 1),
-          maxHp: Math.max(260, Math.floor((sj.maxHp || (260 + (p.lv || 1) * 52)))),
-          def: Math.max(1, Math.floor(sj.def || (p.lv || 1) * 0.6)),
-          aspdMult: Math.min(3.8, Math.max(0.85, sj.aspdMult || ((JOBS[p.job || 'sword'] || JOBS.sword).atkSpeed * (1 + ((sj.stats && sj.stats.agi) || Math.floor((p.lv || 1) * 0.8)) * 0.02)))),
-          critRate: Math.min(0.8, Math.max(0.12, sj.critRate || 0.16)),
-          critMult: Math.max(1.6, sj.critMult || 1.72),
-          isPlayer: true
-        });
+    const exSet = new Set(Array.isArray(excludeIds) ? excludeIds : []);
+    const shuffle = (arr) => {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
       }
-    }
-    return picks;
+      return a;
+    };
+    const fresh = shuffle(others.filter(p => !exSet.has(p.id)));
+    const oldPool = shuffle(others.filter(p => exSet.has(p.id)));
+    const combined = [...fresh, ...oldPool].slice(0, 3);
+    return combined.map(p => {
+      const sj = p.save_json || {};
+      return {
+        id: p.id,
+        name: p.nickname || '神秘旅人',
+        job: p.job || 'sword',
+        adv_job: p.adv_job || null,
+        reborn: !!sj.reborn,
+        lastSeen: p.last_seen || null,
+        lv: p.lv || 1,
+        atk: Math.max(1, p.atk || 1),
+        maxHp: Math.max(260, Math.floor((sj.maxHp || (260 + (p.lv || 1) * 52)))),
+        def: Math.max(1, Math.floor(sj.def || (p.lv || 1) * 0.6)),
+        aspdMult: Math.min(3.8, Math.max(0.85, sj.aspdMult || ((JOBS[p.job || 'sword'] || JOBS.sword).atkSpeed * (1 + ((sj.stats && sj.stats.agi) || Math.floor((p.lv || 1) * 0.8)) * 0.02)))),
+        critRate: Math.min(0.8, Math.max(0.12, sj.critRate || 0.16)),
+        critMult: Math.max(1.6, sj.critMult || 1.72),
+        isPlayer: true
+      };
+    });
   }
   function finishArenaDuel(win) {
     if (!_arenaActive) return;
@@ -1706,10 +1709,10 @@
     _arenaActive = true;
     _arenaOpp = opp;
     enemies = []; projectiles = []; effects = []; activeBoss = null;
-    hero.x = Math.max(70, W * 0.28); hero.y = H * 0.58;
+    hero.x = Math.max(54, W * 0.16); hero.y = H * 0.58;
     hero.tx = null; hero.ty = null;
     hero.hp = hero.maxHp; hero.sp = hero.maxSp;
-    hero.atkCd = 0;
+    hero.atkCd = 0.85;
 
     const opJob = JOBS[opp.job] || JOBS.sword;
     const opEntity = {
@@ -1723,7 +1726,7 @@
       isBoss: true,
       isArenaPlayer: true,
       aggroed: true,
-      x: Math.min(W - 76, W * 0.72), y: H * 0.58,
+      x: Math.min(W - 60, W * 0.84), y: H * 0.58,
       vx: 0, vy: 0, r: 28,
       hp: opp.maxHp, maxHp: opp.maxHp,
       atkMin: Math.max(1, Math.floor(opp.atk * 0.9)),
@@ -1737,7 +1740,7 @@
       range: opJob.id === 'sword' ? 68 : opJob.id === 'mage' ? 195 : 210,
       baseExp: 0, jobExp: 0,
       speed: opJob.id === 'sword' ? 112 : 90,
-      atkCd: 0.4, hitFlash: 0, stun: 0, facing: -1, bob: 0,
+      atkCd: 0.85, hitFlash: 0, stun: 0, facing: -1, bob: 0,
       walkPhase: 0, tilt: 0, squash: 0, windup: 0, lungeX: 0, lungeY: 0
     };
     enemies.push(opEntity);
@@ -2300,9 +2303,11 @@
     const gearN = state.codexGear.length;
     return {
       cardN, gearN,
-      atkMult: 1 + cardN * 0.01,   // +1% ATK per unique card
-      hpMult: 1 + cardN * 0.01,    // +1% Max HP per unique card
-      allStat: Math.floor(gearN / 5) // +1 All Stats per 5 unique gear pieces
+      atkPct: cardN * 3,
+      hpPct: cardN * 3,
+      atkMult: 1 + cardN * 0.03,   // +3% ATK per unique card
+      hpMult: 1 + cardN * 0.03,    // +3% Max HP per unique card
+      allStat: gearN               // +1 All Stats per unique gear piece
     };
   }
 
@@ -2322,7 +2327,14 @@
       'apikey': SB_KEY,
       'Content-Type': 'application/json'
     }, SB_KEY.startsWith('eyJ') ? { 'Authorization': `Bearer ${SB_KEY}` } : {}, opts.headers || {});
-    const res = await fetch(`${SB_URL}${path}`, { ...opts, headers });
+    const _ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const _tm = _ac ? setTimeout(() => _ac.abort(), 8000) : null;
+    let res;
+    try {
+      res = await fetch(`${SB_URL}${path}`, { ...opts, headers, signal: _ac ? _ac.signal : opts.signal });
+    } finally {
+      if (_tm) clearTimeout(_tm);
+    }
     if (!res.ok) {
       const txt = await res.text().catch(() => '');
       throw new Error(`HTTP ${res.status}: ${txt.slice(0, 120)}`);
@@ -2964,7 +2976,15 @@
     if (useFire && (e.elem === '不死' || e.elem === '暗' || e.elem === '地')) elemMult = 1.40;
     else if (useFire && e.elem === '水') elemMult = 0.85;
     const provMult = e.provoked ? 1.25 : 1.0;
-    const dmg = Math.max(1, Math.floor(stats.atk * mult * variance * elemMult * provMult * (isCrit ? stats.critMult : 1)));
+    let dmg = Math.max(1, Math.floor(stats.atk * mult * variance * elemMult * provMult * (isCrit ? stats.critMult : 1)));
+    if (_arenaActive && e.isArenaPlayer) {
+      if (Math.random() < 0.10) {
+        addFloater(e.x, e.y - 36, 'MISS', false, '#e2e8f0');
+        return;
+      }
+      const capDmg = Math.max(1, Math.floor(e.maxHp * 0.11));
+      dmg = Math.max(1, Math.min(capDmg, Math.floor(dmg * 0.22)));
+    }
     e.hp -= dmg;
     e.aggroed = true;
     e.hitFlash = 0.16;
@@ -3714,10 +3734,18 @@
           e.atkCd -= dt;
           if (e.atkCd <= 0) {
             e.atkCd = Math.max(0.28, 0.92 / Math.max(0.85, e.aspdMult || 1.1));
+            const pDodge = Math.min(0.18, 0.10 + (stats.perfectDodge || 0) * 0.008);
+            if (Math.random() < pDodge) {
+              addFloater(hero.x, hero.y - 34, 'MISS', false, '#e2e8f0');
+              e.x = Math.max(30, Math.min(W - 62, e.x));
+              e.y = Math.max(120, Math.min(H - 58, e.y));
+              continue;
+            }
             const opCrit = Math.random() < (e.critRate || 0.16);
             const rawAtk = e.atk * (0.9 + Math.random() * 0.2) * (opCrit ? (e.critMult || 1.72) : 1);
             const endRed = hero.endureTimer > 0 ? 0.72 : 1.0;
-            const dmgToHero = Math.max(1, Math.floor((rawAtk - stats.def * 0.7) * endRed));
+            const capHero = Math.max(1, Math.floor(hero.maxHp * 0.11));
+            const dmgToHero = Math.max(1, Math.min(capHero, Math.floor((rawAtk - stats.def * 0.7) * endRed * 0.22)));
             e.lungeX = (e.job === 'sword' ? (dxP / dP) * 16 : -(dxP / dP) * 6);
             e.lungeY = (e.job === 'sword' ? (dyP / dP) * 8 : 0);
             if (e.job === 'sword') {
@@ -5709,7 +5737,7 @@
     } else if (tab === 'codex') {
       const cx = getCodexBonus();
       if (!window._cxSub) window._cxSub = 'cards';
-      titleEl.textContent = `📚 收集圖鑑（永久加成：攻+${cx.cardN}% / 血+${cx.cardN}% / 全能力+${cx.allStat}）`;
+      titleEl.textContent = `📚 收集圖鑑（永久加成：攻+${cx.atkPct}% / 血+${cx.hpPct}% / 全能力+${cx.allStat}）`;
       const sRow = document.createElement('div');
       sRow.className = 'shop-cat-row';
       sRow.style.gridTemplateColumns = 'repeat(2, 1fr)';
@@ -5799,15 +5827,25 @@
       const topRow = document.createElement('div');
       topRow.style.cssText = 'display:flex;gap:6px;margin-bottom:6px;';
       const backB = document.createElement('button'); backB.className = 'inv-mini-btn'; backB.textContent = '← 返回活動';
-      backB.addEventListener('click', () => { sfx.unlock(); renderDrawer('events'); });
+      backB.addEventListener('click', () => { sfx.unlock(); openTab = 'events'; renderDrawer('events'); });
       const refB = document.createElement('button'); refB.className = 'inv-mini-btn'; refB.textContent = '🔄 換一批對手';
       refB.addEventListener('click', async () => {
-        sfx.unlock(); window._arenaOpps = null; window._arenaLoading = true;
-        if (openTab === 'arena') renderDrawer('arena');
-        if (typeof sbLoadLeaderboard === 'function') await sbLoadLeaderboard('atk');
-        window._arenaLoading = false;
-        window._arenaOpps = getArenaOpponents();
-        if (openTab === 'arena') renderDrawer('arena');
+        sfx.unlock();
+        const prevIds = Array.isArray(window._arenaOpps) ? window._arenaOpps.map(o => o.id).filter(Boolean) : [];
+        openTab = 'arena';
+        window._arenaOpps = []; window._arenaLoading = true;
+        renderDrawer('arena');
+        try {
+          if (typeof sbLoadLeaderboard === 'function') await sbLoadLeaderboard('atk');
+        } finally {
+          window._arenaLoading = false;
+          const totalOthers = (Array.isArray(sbRankRows) ? sbRankRows.filter(p => p && p.id !== state.playerId && (p.atk || 0) > 0).length : 0);
+          window._arenaOpps = getArenaOpponents(prevIds);
+          if (totalOthers === 0) showToast('目前暫無其他真實玩家可配對');
+          else if (totalOthers <= prevIds.length) showToast(`全服目前僅 ${totalOthers} 位其他玩家，已重新洗牌`);
+          else showToast(`🔄 已更換一批新對手（全服共 ${totalOthers} 位可配對）`);
+          if (openTab === 'arena') renderDrawer('arena');
+        }
       });
       const buyTryB = document.createElement('button');
       buyTryB.className = 'inv-mini-btn';
@@ -5836,7 +5874,8 @@
         lg.innerHTML = `<div class="card-info"><div class="card-title" style="color:${_arenaLastLog.win ? '#4ade80' : '#f87171'};">${_arenaLastLog.win ? '🏆 勝利' : '💀 落敗'} vs ${_arenaLastLog.oppName}（${_arenaLastLog.rounds} 回合）</div><div class="card-desc">你造成 <b>${fmt(_arenaLastLog.myDealt)}</b>｜對手造成 <b>${fmt(_arenaLastLog.opDealt)}</b>｜剩餘 HP ${fmt(_arenaLastLog.remainHp)}</div></div>`;
         body.appendChild(lg);
       }
-      if (!Array.isArray(window._arenaOpps) || window._arenaOpps.length === 0) {
+      if (!Array.isArray(window._arenaOpps)) window._arenaOpps = [];
+      if (!window._arenaLoading && window._arenaOpps.length === 0) {
         window._arenaOpps = getArenaOpponents();
       }
       if (window._arenaOpps.length === 0) {
@@ -5869,15 +5908,19 @@
       arQuick.innerHTML = `<div class="card-info"><div class="card-title">⚔️ 星境競技場（<span style="color:${arTier.color}">${arTier.name}</span> ${state.arenaPts || 1000} 分）</div><div class="card-desc">今日剩餘：<b>${state.daily.arenaTries || 0} / 5</b> 次｜戰績：${state.arenaWins || 0} 勝 ${state.arenaLosses || 0} 敗（純真實玩家對決）</div></div><button class="action-btn">進入</button>`;
       arQuick.querySelector('button').addEventListener('click', async () => {
         sfx.unlock();
-        window._arenaOpps = null;
+        openTab = 'arena';
+        window._arenaOpps = [];
         window._arenaLoading = true;
         renderDrawer('arena');
-        if (typeof sbLoadLeaderboard === 'function') {
-          await sbLoadLeaderboard('atk');
+        try {
+          if (typeof sbLoadLeaderboard === 'function') {
+            await sbLoadLeaderboard('atk');
+          }
+        } finally {
+          window._arenaLoading = false;
+          window._arenaOpps = getArenaOpponents();
+          if (openTab === 'arena') renderDrawer('arena');
         }
-        window._arenaLoading = false;
-        window._arenaOpps = getArenaOpponents();
-        if (openTab === 'arena') renderDrawer('arena');
       });
       body.appendChild(arQuick);
       const wbCard = document.createElement('div'); wbCard.className = 'card';
@@ -6720,7 +6763,7 @@
   window.addEventListener('beforeunload', () => saveState(true));
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = '2026-12-28-v59';
+  const GAME_VER = '2026-12-28-v64';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
