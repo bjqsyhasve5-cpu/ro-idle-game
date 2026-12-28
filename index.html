@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-28-v47">
+<meta name="game-version" content="2026-12-28-v49">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -870,6 +870,7 @@
             <button class="hud-pill-btn bag-btn" id="btnMarketQuick" style="height:24px;padding:0 4px;font-size:10px;pointer-events:auto;" title="星鑽交易所">⚖️ 交易</button>
             <button class="hud-pill-btn shop-btn" id="btnShopQuick" style="height:24px;padding:0 4px;font-size:10px;pointer-events:auto;" title="商店（買賣／星幣）">🏪 商店</button>
             <button class="hud-pill-btn" id="btnDiaShopQuick" style="height:24px;padding:0 4px;font-size:10px;background:linear-gradient(135deg,rgba(3,105,161,0.94),rgba(14,165,233,0.92));border-color:rgba(125,211,252,0.9);pointer-events:auto;" title="鑽石商店">💎 鑽石</button>
+            <button class="hud-pill-btn" id="btnEventsQuick" style="height:24px;padding:0 4px;font-size:10px;background:linear-gradient(135deg,rgba(88,28,135,0.92),rgba(147,51,234,0.9));border-color:rgba(216,180,254,0.85);pointer-events:auto;" title="每日懸賞・稱號・世界王">🎯 懸賞</button>
             <button class="hud-pill-btn" id="btnRankQuick" style="height:24px;padding:0 4px;font-size:10px;background:linear-gradient(135deg,rgba(146,64,14,0.92),rgba(202,138,4,0.92));border-color:rgba(253,224,71,0.85);pointer-events:auto;" title="真實玩家排行榜">🏆 排行</button>
           </div>
           <div class="hud-stat-row" style="margin-top:1px;gap:6px;">
@@ -1419,7 +1420,22 @@
     '冥沙法老卡片':   { slot: 'acc',     desc: '復活時 HP/SP 全滿', fullRevive: true },
     '星光幼蛙卡片':   { slot: 'acc',     desc: 'ATK+6, STR+2', atk: 6, str: 2 },
     '疾風羽鳥卡片':   { slot: 'acc',     desc: 'AGI+2, 迴避+6, 暴擊+2', agi: 2, flee: 6, crit: 2 },
-    '秘法星靈卡片':   { slot: 'acc',     desc: 'INT+2, 命中+10', int: 2, hit: 10 }
+    '秘法星靈卡片':   { slot: 'acc',     desc: 'INT+2, 命中+10', int: 2, hit: 10 },
+    // Expanded cards (+14 across all slots -> 40 total)
+    '炎龍吐息卡片':   { slot: 'weapon',  desc: 'ATK+22, STR+3', atk: 22, str: 3 },
+    '寒霜巨狼卡片':   { slot: 'weapon',  desc: 'ATK+18, 暴擊+3, AGI+2', atk: 18, crit: 3, agi: 2 },
+    '雷霆領主卡片':   { slot: 'weapon',  desc: 'ATK+28, 命中+12, DEX+2', atk: 28, hit: 12, dex: 2 },
+    '暗影騎士卡片':   { slot: 'shield',  desc: 'DEF+5, 最大HP+260, STR+2', def: 5, hp: 260, str: 2 },
+    '聖光守衛卡片':   { slot: 'shield',  desc: 'DEF+6, 完迴+2, VIT+3', def: 6, pd: 2, vit: 3 },
+    '星辰聖女卡片':   { slot: 'armor',   desc: '最大HP+300, INT+2, DEF+3', hp: 300, int: 2, def: 3 },
+    '赤焰鎧龍卡片':   { slot: 'armor',   desc: '最大HP+350, STR+2, DEF+4', hp: 350, str: 2, def: 4 },
+    '幻夢蝶衣卡片':   { slot: 'garment', desc: '迴避+18, 暴擊+3, AGI+2', flee: 18, crit: 3, agi: 2 },
+    '穹頂戰翼卡片':   { slot: 'garment', desc: 'DEF+4, 迴避+12, 最大HP+160', def: 4, flee: 12, hp: 160 },
+    '疾雷戰靴卡片':   { slot: 'shoes',   desc: '最大HP+220, AGI+3, 迴避+10', hp: 220, agi: 3, flee: 10 },
+    '星輝行者卡片':   { slot: 'shoes',   desc: '最大HP+260, 命中+12, LUK+2', hp: 260, hit: 12, luk: 2 },
+    '終焉魔王卡片':   { slot: 'headTop', desc: 'ATK+20, STR+3, INT+3', atk: 20, str: 3, int: 3 },
+    '曙光聖戒卡片':   { slot: 'acc',     desc: 'ATK+12, 暴擊+3, LUK+2', atk: 12, crit: 3, luk: 2 },
+    '深淵魔眼卡片':   { slot: 'acc',     desc: 'ATK+15, DEX+3, 命中+15', atk: 15, dex: 3, hit: 15 }
   };
 
 
@@ -1528,6 +1544,71 @@
     'divineCrown', 'aegisPlate', 'seraphRobe', 'voidShroud',
     'dawnCloak', 'astralBoots', 'fallenSignet'
   ];
+  const MYTHIC_SET_NAMES = new Set([
+    '寂滅神劍', '永寂聖杖', '蝕日神弓', '墮天星刃',
+    '終焉聖冠', '蒼穹神鎧', '熾天使法袍', '幽影獵衣',
+    '晨星神翼', '星穹戰靴', '墮天聖戒'
+  ]);
+  const EQUIP_QUALITY_META = {
+    common: { label: '普通', color: '#cbd5e1', border: 'rgba(148,163,184,0.35)', mult: 1.00, affN: 0 },
+    rare:   { label: '精良', color: '#60a5fa', border: 'rgba(96,165,250,0.75)',  mult: 1.08, affN: 1 },
+    epic:   { label: '稀有', color: '#c084fc', border: 'rgba(192,132,252,0.85)', mult: 1.18, affN: 2 },
+    legend: { label: '傳說', color: '#fbbf24', border: 'rgba(251,191,36,0.95)',  mult: 1.30, affN: 2 }
+  };
+  const AFFIX_POOL = [
+    { key: 'atkPct',  label: '攻擊', unit: '%',  min: 2, max: 5,  legMax: 8 },
+    { key: 'hpPct',   label: 'HP',   unit: '%',  min: 3, max: 7,  legMax: 12 },
+    { key: 'crit',    label: '暴率', unit: '%',  min: 1, max: 3,  legMax: 5 },
+    { key: 'aspd',    label: '攻速', unit: '%',  min: 2, max: 4,  legMax: 7 },
+    { key: 'defFlat', label: '防禦', unit: '',   min: 1, max: 3,  legMax: 6 }
+  ];
+  function rollEquipQuality(isMythic = false) {
+    const r = Math.random();
+    const q = isMythic
+      ? (r < 0.20 ? 'legend' : r < 0.60 ? 'epic' : 'rare')
+      : (r < 0.04 ? 'legend' : r < 0.17 ? 'epic' : r < 0.45 ? 'rare' : 'common');
+    const meta = EQUIP_QUALITY_META[q];
+    const pool = [...AFFIX_POOL];
+    const affixes = [];
+    for (let i = 0; i < meta.affN && pool.length; i++) {
+      const idx = Math.floor(Math.random() * pool.length);
+      const a = pool.splice(idx, 1)[0];
+      const hi = q === 'legend' ? a.legMax : a.max;
+      const val = a.min + Math.floor(Math.random() * (hi - a.min + 1));
+      affixes.push({ key: a.key, label: a.label, unit: a.unit, val });
+    }
+    return { quality: q, mult: meta.mult, affixes };
+  }
+  function todayKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  function ensureDaily() {
+    const tk = todayKey();
+    if (!state.daily || state.daily.date !== tk) {
+      state.daily = { date: tk, kills: 0, boss: 0, refine: 0, tower: 0, claimed: {}, wbTries: 3 };
+    }
+    if (!state.daily.claimed) state.daily.claimed = {};
+    if (typeof state.daily.wbTries !== 'number') state.daily.wbTries = 3;
+    if (!Array.isArray(state.titles)) state.titles = [];
+    if (typeof state.activeTitle !== 'string') state.activeTitle = '';
+    if (typeof state.wbBestDmg !== 'number') state.wbBestDmg = 0;
+  }
+  function unlockTitle(t) {
+    ensureDaily();
+    if (!state.titles.includes(t)) {
+      state.titles.push(t);
+      if (!state.activeTitle) state.activeTitle = t;
+      showToast(`🏅 解鎖稱號：【${t}】！`);
+    }
+  }
+  const DAILY_QUESTS = [
+    { id: 'kills',  label: '今日擊殺魔物 100 隻', target: 100, rewardTxt: '💎15 + 20,000z', grant: () => { state.diamonds = (state.diamonds || 0) + 15; state.gold = (state.gold || 0) + 20000; } },
+    { id: 'boss',   label: '今日擊敗 Boss 3 次',  target: 3,   rewardTxt: '金屬×3 + 50,000z', grant: () => { state.phracon = (state.phracon || 0) + 3; state.gold = (state.gold || 0) + 50000; } },
+    { id: 'refine', label: '今日精煉或擴洞 1 次', target: 1,   rewardTxt: '鋁礦×2 + 25,000z', grant: () => { state.elunium = (state.elunium || 0) + 2; state.gold = (state.gold || 0) + 25000; } },
+    { id: 'tower',  label: '今日試煉塔突破 1 層', target: 1,   rewardTxt: '5xBase藥水 ×1', grant: () => { if (!state.itemInv) state.itemInv = {}; state.itemInv.exp5Base = (state.itemInv.exp5Base || 0) + 1; } }
+  ];
+  let _wbActive = false, _wbTimer = 0, _wbDmg = 0;
 
   // Unique crisp vector SVG icon definition for every single equipment item in RO_EQUIP_DB
   // Format: [shape, primary, accent, auraOrNull]
@@ -2318,16 +2399,35 @@
     const sk = state.skills || {};
     const slots10 = ['headTop','headMid','headLow','weapon','shield','armor','garment','shoes','acc1','acc2'];
 
-    // 1. Aggregate equipment & card bonuses first so cards/codex feed every RO stat formula
+    // 1. Aggregate equipment, random affixes, mythic set & card bonuses first
     let rawGearAtk = 0, gearHp = 0, gearDef = 0;
+    let afAtkPct = 0, afHpPct = 0, afCrit = 0, afAspd = 0, afDef = 0;
+    let mythicCount = 0;
     slots10.forEach(k => {
       const it = state.gear[k];
       if (!it || it.name === '無') return;
+      const qm = (it.quality && EQUIP_QUALITY_META[it.quality]) ? EQUIP_QUALITY_META[it.quality].mult : 1.0;
+      const baseName = String(it.name || '').replace(/\s*\[\d+\]\s*$/, '').trim();
+      if (MYTHIC_SET_NAMES.has(baseName)) mythicCount += 1;
       const refBonusAtk = (k === 'weapon') ? (it.refine || 0) * 2 : 0;
-      rawGearAtk += (it.baseAtk || 0) + refBonusAtk;
-      gearHp += (it.baseHp || 0);
-      gearDef += (it.baseDef || 0) + (it.refine || 0);
+      rawGearAtk += Math.round((it.baseAtk || 0) * qm) + refBonusAtk;
+      gearHp += Math.round((it.baseHp || 0) * qm);
+      gearDef += Math.round((it.baseDef || 0) * qm) + (it.refine || 0);
+      if (Array.isArray(it.affixes)) {
+        it.affixes.forEach(a => {
+          if (a.key === 'atkPct') afAtkPct += a.val;
+          else if (a.key === 'hpPct') afHpPct += a.val;
+          else if (a.key === 'crit') afCrit += a.val;
+          else if (a.key === 'aspd') afAspd += a.val;
+          else if (a.key === 'defFlat') afDef += a.val;
+        });
+      }
     });
+    const setAtkMult = mythicCount >= 6 ? 1.15 : 1.0;
+    const setHpMult = mythicCount >= 2 ? 1.10 : 1.0;
+    const setCrit = mythicCount >= 4 ? 5 : 0;
+    const setCritMult = mythicCount >= 4 ? 0.20 : 0;
+    const setDef = mythicCount >= 6 ? 10 : 0;
     let cStr = 0, cAgi = 0, cDex = 0, cAtk = 0, cLuk = 0, cVit = 0, cInt = 0, cHp = 0, cDef = 0, cHit = 0, cFlee = 0, cCrit = 0, cPd = 0;
     let cHpRegen = 0, cUndeadRes = 0, cShadowArmor = false, cHolyArmor = false, cSpLeech = false, cMeteorProc = false;
     const allCardNames = [];
@@ -2390,9 +2490,9 @@
     const physRaw = Math.floor(10 + state.lv * 4.5 + statusPhysAtk + masteryAtk + rawGearAtk * 0.55 * gearAtkMult);
     const rebornAtkMult = state.reborn ? 1.12 : 1.0;
     const advAtkMult = (state.advJob ? (isMage ? 1.25 : 1.20) : 1.0) * rebornAtkMult * cx.atkMult * ampMult;
-    const atk = Math.floor(((isMage ? matkRaw : physRaw) + cAtk) * advAtkMult);
+    const atk = Math.floor(((isMage ? matkRaw : physRaw) + cAtk) * advAtkMult * (1 + afAtkPct / 100) * setAtkMult);
 
-    const maxHp = Math.floor((220 + state.lv * 48 + gearHp) * (isMelee ? 1.18 : 1.0) * (1 + st.vit * 0.01) * (state.reborn ? 1.25 : 1.0) * cx.hpMult) + cHp;
+    const maxHp = Math.floor((220 + state.lv * 48 + gearHp) * (isMelee ? 1.18 : 1.0) * (1 + st.vit * 0.01) * (state.reborn ? 1.25 : 1.0) * cx.hpMult * (1 + afHpPct / 100) * setHpMult) + cHp;
     const maxSp = Math.floor((50 + state.lv * 10 + (isMage ? 30 : 0)) * (1 + st.int * 0.01) * (state.reborn ? 1.25 : 1.0) * (1 + (state.job === 'mage' ? (sk.soulDrain || 0) * 0.04 : 0)));
     const spRecBonus = state.job === 'mage' ? (sk.spRec || 0) * 1.1 : 0;
     const hpRecBonus = state.job === 'sword' ? (sk.hpRec || 0) * 0.05 : 0;
@@ -2403,7 +2503,7 @@
     const hit = state.lv + st.dex + lukBonus + vultBonus + cHit + (state.job === 'sword' && hasWeapon ? (sk.spearMastery || 0) * 2 : 0) + (state.job === 'archer' ? (sk.arrowRepel || 0) * 2 : 0);
     const flee = state.lv + st.agi + Math.floor(st.luk / 5) + cFlee + (state.job === 'archer' ? (sk.windWalk || 0) * 3 : 0);
     const perfectDodge = 1 + Math.floor(st.luk / 10) + cPd;
-    const def = Math.floor(st.agi / 5) + st.vit + gearDef + cDef;
+    const def = Math.floor(st.agi / 5) + st.vit + gearDef + cDef + afDef + setDef;
     const mdef = st.int;
     const maxWeight = 2000 + st.str * 30 + ((state.job === 'sword' && (sk.riding || 0) > 0) ? 1000 : 0);
     const moveSpeedMult = ((state.job === 'sword' && (sk.riding || 0) > 0) ? 1.30 : 1.0) * (1 + (state.job === 'archer' ? (sk.windWalk || 0) * 0.02 : 0));
@@ -2411,15 +2511,15 @@
     const castRed = Math.min(0.95, (st.dex + st.int * 0.5) / 150);
     const potSpd = hero && hero.aspdPotTimer > 0 ? (hero.aspdPotMult || 1.0) : 1.0;
     // Uncapped Pre-Renewal style ASPD scaling (ceiling raised 2.4 -> 3.8, AGI slope 0.015 -> 0.022)
-    const aspdMult = Math.min(3.8, job.atkSpeed * (1 + st.agi * 0.022 + st.dex * 0.004 + (state.job === 'sword' ? (sk.cavalierMastery || 0) * 0.02 : 0)) * potSpd);
+    const aspdMult = Math.min(3.8, job.atkSpeed * (1 + st.agi * 0.022 + st.dex * 0.004 + afAspd / 100 + (state.job === 'sword' ? (sk.cavalierMastery || 0) * 0.02 : 0)) * potSpd);
     const skCrit = (state.job === 'sword' ? (sk.counterAtk || 0) * 2 : 0) + (state.job === 'archer' ? (sk.arrowRepel || 0) * 2 : 0);
-    const critRate = Math.min(0.80, (12 + st.luk * 0.3 + cCrit + skCrit + job.critBonus * 100) / 100);
-    const critMult = 1.72 + (c.lv || 1) * 0.06 + (state.job === 'sword' ? (sk.auraBlade || 0) * 0.03 : 0) + (state.job === 'archer' ? (sk.trueSight || 0) * 0.03 : 0);
+    const critRate = Math.min(0.80, (12 + st.luk * 0.3 + cCrit + skCrit + afCrit + setCrit + job.critBonus * 100) / 100);
+    const critMult = 1.72 + setCritMult + (c.lv || 1) * 0.06 + (state.job === 'sword' ? (sk.auraBlade || 0) * 0.03 : 0) + (state.job === 'archer' ? (sk.trueSight || 0) * 0.03 : 0);
 
     const _res = {
       atk, physAtk: Math.floor(physRaw), matk: Math.floor(matkRaw),
       maxHp, maxSp, spRegen, potionMult, hit, flee, perfectDodge,
-      def, mdef, maxWeight, castRed, aspdMult, critRate, critMult, jb, moveSpeedMult, rangeBonus, cHpRegen, cUndeadRes, cShadowArmor, cHolyArmor, cSpLeech, cMeteorProc, totalCards: allCardNames.length
+      def, mdef, maxWeight, castRed, aspdMult, critRate, critMult, jb, moveSpeedMult, rangeBonus, cHpRegen, cUndeadRes, cShadowArmor, cHolyArmor, cSpLeech, cMeteorProc, totalCards: allCardNames.length, mythicCount
     };
     _statsCache = _res; _statsCacheTs = _now; _statsCacheKey = _key;
     return _res;
@@ -2588,7 +2688,8 @@
       if (isSkill) hitstopTimer = Math.max(hitstopTimer, 0.025);
     }
     sfx.hit(isCrit);
-    if (e.hp <= 0) { if (hero.targetId === e.id) hero.targetId = null; onEnemyKilled(e); }
+    if (_wbActive && e.isWorldBoss) _wbDmg += dmg;
+    if (e.hp <= 0) { if (e.isWorldBoss) { e.hp = e.maxHp; } else { if (hero.targetId === e.id) hero.targetId = null; onEnemyKilled(e); } }
   }
 
   // Progressive 3-month leveling pace curve (keeps Lv.1-20 snappy, stretches endgame to ~3 months)
@@ -2618,7 +2719,7 @@
     const baseEx = e.isBoss ? db.baseExp * 8 : (e.baseExp || db.baseExp);
     const jobEx = e.isBoss ? db.jobExp * 8 : (e.jobExp || db.jobExp);
     const bPotM = hero.baseExpPotTimer > 0 ? 5 : 1; const jPotM = hero.jobExpPotTimer > 0 ? 5 : 1;
-    state.exp += Math.max(1, Math.floor((baseEx / getBaseExpPaceDiv(state.lv)) * bPotM)); state.jobExp += Math.max(1, Math.floor((jobEx / getJobExpPaceDiv(state.jobLv, state.advJob)) * jPotM)); state.totalKills += 1;
+    state.exp += Math.max(1, Math.floor((baseEx / getBaseExpPaceDiv(state.lv)) * bPotM)); state.jobExp += Math.max(1, Math.floor((jobEx / getJobExpPaceDiv(state.jobLv, state.advJob)) * jPotM)); state.totalKills += 1; ensureDaily(); state.daily.kills += 1; if (state.totalKills >= 500) unlockTitle('屠龍者');
     // Authentic 星境: earn 星幣 by selling monster loot drops!
     if (!state.loot) state.loot = {};
     const drops = RO_MOB_DROPS[e.kind] || [];
@@ -2634,14 +2735,26 @@
       }
     });
     if (e.isBoss) { state.phracon = (state.phracon || 0) + 2; state.elunium = (state.elunium || 0) + 1; }
-    if (Math.random() < 0.0001) { // Exact 星境 0.01% Card drop rate
+    const _cardDropRate = e.isBoss ? 0.08 : 0.008; // 8% Boss / 0.8% Mob (codex-collectible rate)
+    if (Math.random() < _cardDropRate) {
       if (!Array.isArray(state.cards)) state.cards = [];
+      if (!Array.isArray(state.codexCards)) state.codexCards = [];
       const sigName = `${(e.name || db.name).split(' ')[0]}卡片`;
       const allKeys = Object.keys(RO_CARDS);
-      const cardName = (RO_CARDS[sigName] && Math.random() < 0.72) ? sigName : allKeys[Math.floor(Math.random() * allKeys.length)];
+      const ownedSet = new Set(state.codexCards);
+      const missingKeys = allKeys.filter(k => !ownedSet.has(k));
+      let cardName;
+      if (missingKeys.length > 0 && Math.random() < 0.65) {
+        cardName = missingKeys[Math.floor(Math.random() * missingKeys.length)];
+      } else if (RO_CARDS[sigName] && Math.random() < 0.60) {
+        cardName = sigName;
+      } else {
+        cardName = allKeys[Math.floor(Math.random() * allKeys.length)];
+      }
+      const isNewCard = !ownedSet.has(cardName);
       state.cards.push(cardName);
       if (typeof ensureCodex === 'function') ensureCodex();
-      showToast(`🃏 掉落稀有卡片：【${cardName}】！`);
+      showToast(`🃏 ${isNewCard ? '新圖鑑！' : ''}掉落稀有卡片：【${cardName}】！`);
       sfx.levelup();
     }
 
@@ -2655,7 +2768,7 @@
 
     if (e.isBoss) {
       activeBoss = null; if (e.isTowerBoss) {
-        state.towerFloor = Math.max(state.towerFloor || 0, e.towerFloor || 1);
+        state.towerFloor = Math.max(state.towerFloor || 0, e.towerFloor || 1); ensureDaily(); state.daily.tower += 1;
         const f = e.towerFloor || 1;
         state.phracon = (state.phracon || 0) + 2;
         if (f % 5 === 0) state.elunium = (state.elunium || 0) + 2;
@@ -2666,7 +2779,7 @@
           _towerNextTimer = 1.2;
         }
       } else {
-        state.bossClearedCount += 1;
+        state.bossClearedCount += 1; ensureDaily(); state.daily.boss += 1; if (state.bossClearedCount >= 5) unlockTitle('Boss 獵人');
       }
       state.phracon = (state.phracon || 0) + 2; state.potions = totalPots(); state.stageKills = 0;
       dropFixedRoGear(e.kind, true, !!e.isTowerBoss);
@@ -2737,9 +2850,11 @@
         showToast(`🪙 自動賣出 Boss 裝備【${tpl.name}】(${rolledSlots}洞) +${fmt(sellV)} 星幣`);
         saveState(); updateHud();
       } else if (tpl && state.gearBag.length < getEquipCap()) {
-        state.gearBag.unshift({ ...tpl, slots: rolledSlots, lv: 1, refine: 0, cards: [], uid: Date.now() + Math.random() });
+        const _qrB = rollEquipQuality(false);
+        state.gearBag.unshift({ ...tpl, slots: rolledSlots, quality: _qrB.quality, affixes: _qrB.affixes, lv: 1, refine: 0, cards: [], uid: Date.now() + Math.random() });
+        if (rolledSlots === 4) unlockTitle('歐皇 4 洞');
         if (typeof ensureCodex === 'function') ensureCodex();
-        showToast(`👑 Boss 掉落：【${tpl.name}】(${rolledSlots}洞)`);
+        showToast(`👑 Boss 掉落：[${EQUIP_QUALITY_META[_qrB.quality].label}]【${tpl.name}】(${rolledSlots}洞)`);
         _onBagAdded();
         saveState();
       } else if (tpl) {
@@ -2761,9 +2876,12 @@
             showToast(`🪙 自動賣出神裝【${mTpl.name}】(${mSlots}洞) +${fmt(mSell)} 星幣`);
             saveState(); updateHud();
           } else if (state.gearBag.length < getEquipCap()) {
-            state.gearBag.unshift({ ...mTpl, slots: mSlots, lv: 1, refine: 0, cards: [], uid: Date.now() + Math.random() });
+            const _qrM = rollEquipQuality(true);
+            state.gearBag.unshift({ ...mTpl, slots: mSlots, quality: _qrM.quality, affixes: _qrM.affixes, lv: 1, refine: 0, cards: [], uid: Date.now() + Math.random() });
+            unlockTitle('墮天征服者');
+            if (mSlots === 4) unlockTitle('歐皇 4 洞');
             if (typeof ensureCodex === 'function') ensureCodex();
-            showToast(`🌌 極稀有神裝掉落：【${mTpl.name}】(${mSlots}洞)！`);
+            showToast(`🌌 極稀有神裝：[${EQUIP_QUALITY_META[_qrM.quality].label}]【${mTpl.name}】(${mSlots}洞)！`);
             _onBagAdded();
             saveState();
           } else {
@@ -2788,9 +2906,11 @@
           return;
         }
         if (state.gearBag.length < getEquipCap()) {
-          state.gearBag.unshift({ ...tpl, slots: rolledSlots, lv: 1, refine: 0, cards: [], uid: Date.now() + Math.random() });
+          const _qrN = rollEquipQuality(false);
+          state.gearBag.unshift({ ...tpl, slots: rolledSlots, quality: _qrN.quality, affixes: _qrN.affixes, lv: 1, refine: 0, cards: [], uid: Date.now() + Math.random() });
+          if (rolledSlots === 4) unlockTitle('歐皇 4 洞');
           if (typeof ensureCodex === 'function') ensureCodex();
-          showToast(`🎁 掉落裝備：【${tpl.name}】(${rolledSlots}洞，已放入背包)`);
+          showToast(`🎁 掉落裝備：[${EQUIP_QUALITY_META[_qrN.quality].label}]【${tpl.name}】(${rolledSlots}洞)`);
           _onBagAdded();
           saveState();
         } else {
@@ -3392,6 +3512,26 @@
     if (floaters.length > 60) floaters.splice(0, floaters.length - 60);
 
     uiTick += rawDt;
+    if (_wbActive) {
+      _wbTimer -= rawDt;
+      if (_wbTimer <= 0) {
+        _wbActive = false; _wbTimer = 0;
+        enemies = enemies.filter(x => !x.isWorldBoss);
+        activeBoss = null; hero.targetId = null;
+        const dmgDone = Math.floor(_wbDmg);
+        const isNew = dmgDone > (state.wbBestDmg || 0);
+        if (isNew) state.wbBestDmg = dmgDone;
+        const zRew = Math.min(500000, Math.max(20000, Math.floor(dmgDone * 0.5)));
+        const mRew = Math.min(8, Math.max(1, Math.floor(dmgDone / 25000) + 1));
+        const dRew = Math.min(30, Math.max(5, Math.floor(dmgDone / 20000) + 5));
+        state.gold = (state.gold || 0) + zRew;
+        state.phracon = (state.phracon || 0) + mRew;
+        state.diamonds = (state.diamonds || 0) + dRew;
+        showToast(`🐉 世界王結算！總傷害 ${fmt(dmgDone)}${isNew ? '（新紀錄！）' : ''}｜獲得 ${fmt(zRew)}z、金屬×${mRew}、💎${dRew}`);
+        sfx.levelup(); saveState(); updateHud();
+        if (openTab === 'events') renderDrawer('events');
+      }
+    }
     if (uiTick >= 0.1) { uiTick = 0; updateHud(); }
   }
 
@@ -3848,7 +3988,7 @@
     getEl('dot2').classList.toggle('done', pct >= 66);
 
     _setText(getEl('hudLv'), state.lv);
-    const _avTag = getEl('lockedAvatarTag'); if (_avTag) _setText(_avTag, (state.nickname && state.nickname.trim()) ? state.nickname.trim().slice(0, 6) : (JOBS[state.job] ? JOBS[state.job].name : ''));
+    const _avTag = getEl('lockedAvatarTag'); if (_avTag) { const _baseNm = (state.nickname && state.nickname.trim()) ? state.nickname.trim().slice(0, 6) : (JOBS[state.job] ? JOBS[state.job].name : ''); _setText(_avTag, state.activeTitle ? `[${state.activeTitle}]${_baseNm}` : _baseNm); }
     _setText(getEl('hudGold'), fmt(state.gold));
     const diaEl = getEl('hudDia'); if (diaEl) _setText(diaEl, fmt(state.diamonds || 0));
     _setText(getEl('hudAtk'), fmt(stats.atk));
@@ -4242,6 +4382,7 @@
             const ok = Math.random() * 100 < rate;
             if (ok) {
               g.refine = curLv + 1; g.lv = (g.lv || 1) + 1;
+              ensureDaily(); state.daily.refine += 1;
               sfx.enhance(true); showToast(`✨ 精煉成功！+${g.refine} ${g.name}`);
             } else {
               const brokenName = g.name;
@@ -4253,6 +4394,45 @@
           });
         }
         body.appendChild(card);
+      });
+      // Slot Expansion Workshop (1->4 slots)
+      const swTitle = document.createElement('div');
+      swTitle.style.cssText = 'font-size:12px;font-weight:900;color:#c084fc;margin:10px 2px 4px;';
+      swTitle.textContent = '🔨 裝備擴洞工坊（最高 4 洞・失敗不爆裝）';
+      body.appendChild(swTitle);
+      const swCfg = [
+        ['weapon', '武器'], ['headTop', '頭上'], ['armor', '鎧甲'], ['shield', '盾牌'],
+        ['garment', '披肩'], ['shoes', '鞋子'], ['acc1', '飾品1'], ['acc2', '飾品2']
+      ];
+      swCfg.forEach(([sk, sl]) => {
+        const g = state.gear[sk];
+        if (!g || g.name === '無') return;
+        const curS = g.slots !== undefined ? g.slots : 0;
+        const costMap = { 0: [30000, 2, 85], 1: [50000, 3, 75], 2: [150000, 6, 45], 3: [400000, 10, 22] };
+        const info = costMap[curS];
+        const sc = document.createElement('div'); sc.className = 'card';
+        if (!info) {
+          sc.innerHTML = `<div class="card-info"><div class="card-title">[${sl}] ${g.name} (${curS}/4洞)</div><div class="card-desc">已達最大插槽數 4 洞</div></div><button class="action-btn" disabled>已滿</button>`;
+        } else {
+          const [fee, mat, rate] = info;
+          const can = state.gold >= fee && (state.phracon || 0) >= mat;
+          sc.innerHTML = `<div class="card-info"><div class="card-title">[${sl}] ${g.name} (${curS}→${curS + 1}洞)</div><div class="card-desc">成功率 <b style="color:${rate >= 70 ? '#7dff9b' : '#fde68a'}">${rate}%</b>｜消耗：金屬×${mat} + ${fmt(fee)}z</div></div><button class="action-btn" ${can ? '' : 'disabled'}>擴洞</button>`;
+          sc.querySelector('button').addEventListener('click', () => {
+            sfx.unlock();
+            if (state.gold < fee || (state.phracon || 0) < mat) return;
+            state.gold -= fee; state.phracon -= mat;
+            ensureDaily(); state.daily.refine += 1;
+            if (Math.random() * 100 < rate) {
+              g.slots = curS + 1;
+              if (g.slots === 4) unlockTitle('歐皇 4 洞');
+              sfx.enhance(true); showToast(`✨ 擴洞成功！${g.name} 現在有 ${g.slots} 個卡洞！`);
+            } else {
+              sfx.enhance(false); showToast(`💨 擴洞失敗，${g.name} 保持 ${curS} 洞（未損壞）`);
+            }
+            saveState(); updateHud(); renderDrawer('gear');
+          });
+        }
+        body.appendChild(sc);
       });
     } else if (tab === 'skills') {
       const spPts = state.skillPoints || 0;
@@ -4378,7 +4558,7 @@
       if (!state.itemInv) state.itemInv = { concPot: 0, awakPot: 0, flyWing: 0, bWing: 0 };
       if (!Array.isArray(state.gearBag)) state.gearBag = [];
       ensureCodex();
-      titleEl.textContent = `🎒 背包（圖鑑 卡${state.codexCards.length}/26｜裝${state.codexGear.length}/56）`;
+      titleEl.textContent = `🎒 背包（圖鑑 卡${state.codexCards.length}/${Object.keys(RO_CARDS).length}｜裝${state.codexGear.length}/${Object.keys(RO_EQUIP_DB).length}）`;
 
       const tabRow = document.createElement('div');
       tabRow.className = 'shop-cat-row';
@@ -4395,7 +4575,7 @@
       const cxQuick = document.createElement('button');
       cxQuick.className = 'action-btn secondary';
       cxQuick.style.cssText = 'width:100%;padding:6px;font-size:11px;margin-bottom:2px;';
-      cxQuick.textContent = `📚 查看收集圖鑑（卡片 ${state.codexCards.length}/26｜裝備 ${state.codexGear.length}/56）`;
+      cxQuick.textContent = `📚 查看收集圖鑑（卡片 ${state.codexCards.length}/${Object.keys(RO_CARDS).length}｜裝備 ${state.codexGear.length}/${Object.keys(RO_EQUIP_DB).length}）`;
       const bagUtilRow = document.createElement('div');
       bagUtilRow.className = 'shop-cat-row';
       bagUtilRow.style.gridTemplateColumns = 'repeat(2, 1fr)';
@@ -4550,6 +4730,7 @@
           const ok = canEquipJob(it);
           const cell = document.createElement('button');
           cell.className = 'ro-inv-cell' + (window._selGearIdx === idx ? ' selected' : '') + (ok ? '' : ' cant-equip');
+          if (it.quality && EQUIP_QUALITY_META[it.quality] && it.quality !== 'common') cell.style.borderColor = EQUIP_QUALITY_META[it.quality].border;
           const cCnt = Array.isArray(it.cards) ? it.cards.length : 0;
           cell.innerHTML = `${it.refine ? `<span class="c-ref">+${it.refine}</span>` : ''}${getEquipIconHtml(it, 26)}<span class="c-name">${it.name.replace(/\s*\[\d+\]/,'').slice(0,4)}</span>${cCnt > 0 ? `<span class="c-qty" style="color:#7dd3fc;">◆${cCnt}</span>` : ''}`;
           cell.addEventListener('click', () => { sfx.unlock(); window._selGearIdx = idx; renderDrawer('bag'); openEquipPopup(idx); });
@@ -4597,7 +4778,7 @@
             const prev = state.gear[eqSlot];
             state.gear[eqSlot] = { name: it.name, jobs: it.jobs || ['all'], lv: it.lv || 1, refine: it.refine || 0, baseAtk: it.baseAtk || 0, baseHp: it.baseHp || 0, baseDef: it.baseDef || 0, slots: maxS, cards: it.cards || [], sellPrice: getEquipSellPrice(it) };
             state.gearBag.splice(idx, 1);
-            if (prev && prev.name !== '無') state.gearBag.unshift({ slot: (eqSlot === 'acc1' || eqSlot === 'acc2') ? 'acc' : eqSlot, name: prev.name, jobs: prev.jobs || ['all'], lv: prev.lv || 1, refine: prev.refine || 0, baseAtk: prev.baseAtk || 0, baseHp: prev.baseHp || 0, baseDef: prev.baseDef || 0, slots: prev.slots !== undefined ? prev.slots : 1, cards: prev.cards || [], sellPrice: getEquipSellPrice(prev), uid: Date.now() + Math.random() });
+            if (prev && prev.name !== '無') state.gearBag.unshift({ slot: (eqSlot === 'acc1' || eqSlot === 'acc2') ? 'acc' : eqSlot, name: prev.name, jobs: prev.jobs || ['all'], lv: prev.lv || 1, refine: prev.refine || 0, quality: prev.quality || 'common', affixes: prev.affixes || [], baseAtk: prev.baseAtk || 0, baseHp: prev.baseHp || 0, baseDef: prev.baseDef || 0, slots: prev.slots !== undefined ? prev.slots : 1, cards: prev.cards || [], sellPrice: getEquipSellPrice(prev), uid: Date.now() + Math.random() });
             window._selGearIdx = 0;
             sfx.enhance(true); showToast(`已穿戴：${it.name}`); saveState(); updateHud(); renderDrawer('bag');
           });
@@ -5254,6 +5435,76 @@
         });
         body.appendChild(retBtn);
       }
+    } else if (tab === 'events') {
+      ensureDaily();
+      titleEl.textContent = '🎯 每日懸賞・成就稱號・世界王';
+      const stD = getStats();
+      const sbCard = document.createElement('div'); sbCard.className = 'card';
+      sbCard.innerHTML = `<div class="card-info"><div class="card-title">🌌 終焉神裝套裝共鳴（已穿 ${stD.mythicCount || 0}/6 件）</div><div class="card-desc">2件：HP+10%｜4件：暴傷+20% / 暴率+5%｜6件：全攻擊+15% / 防禦+10</div></div>`;
+      body.appendChild(sbCard);
+      const wbCard = document.createElement('div'); wbCard.className = 'card';
+      const wbCan = !_wbActive && (state.daily.wbTries || 0) > 0;
+      wbCard.innerHTML = `<div class="card-info"><div class="card-title">🐉 限時世界王：星穹毀滅龍（30秒總傷）</div><div class="card-desc">今日剩餘：<b>${state.daily.wbTries || 0} / 3</b> 次｜歷史最高：<b>${fmt(state.wbBestDmg || 0)}</b><br>挑戰期間角色無敵，依總傷害結算星幣、強化金屬與鑽石！</div></div><button class="action-btn" ${wbCan ? '' : 'disabled'}>${_wbActive ? `剩 ${Math.ceil(_wbTimer)}s` : '挑戰'}</button>`;
+      wbCard.querySelector('button').addEventListener('click', () => {
+        sfx.unlock();
+        if (_wbActive || (state.daily.wbTries || 0) <= 0) return;
+        state.daily.wbTries -= 1;
+        _wbActive = true; _wbTimer = 30; _wbDmg = 0;
+        enemies = enemies.filter(x => !x.isWorldBoss);
+        const wb = {
+          id: Math.random(), kind: 'detale', name: '星穹毀滅龍 (世界王)', mobLv: 99, elem: '無',
+          x: Math.min(W - 90, hero.x + 120), y: hero.y, r: 44,
+          hp: 999999999, maxHp: 999999999, atk: 0, def: 10, mdef: 10,
+          speed: 0, atkCd: 99, hitFlash: 0, stun: 0, facing: -1, bob: 0,
+          isBoss: true, isWorldBoss: true
+        };
+        enemies.push(wb); activeBoss = wb; hero.targetId = wb.id;
+        showToast('🐉 世界王挑戰開始！30 秒內全力輸出吧！');
+        sfx.boss(); closeDrawer(); saveState(); updateHud();
+      });
+      body.appendChild(wbCard);
+      const dqHdr = document.createElement('div');
+      dqHdr.style.cssText = 'font-size:12px;font-weight:900;color:#fde68a;margin:8px 2px 3px;';
+      dqHdr.textContent = `📋 每日懸賞（${state.daily.date}）`;
+      body.appendChild(dqHdr);
+      DAILY_QUESTS.forEach(q => {
+        const cur = Math.min(q.target, state.daily[q.id] || 0);
+        const claimed = !!state.daily.claimed[q.id];
+        const done = cur >= q.target && !claimed;
+        const c = document.createElement('div'); c.className = 'card';
+        c.innerHTML = `<div class="card-info"><div class="card-title">${q.label}（${cur}/${q.target}）</div><div class="card-desc">獎勵：${q.rewardTxt}</div></div><button class="action-btn" ${done ? '' : 'disabled'}>${claimed ? '已領' : done ? '領取' : '進行中'}</button>`;
+        if (done) {
+          c.querySelector('button').addEventListener('click', () => {
+            sfx.unlock(); state.daily.claimed[q.id] = true; q.grant();
+            sfx.levelup(); showToast(`🎉 領取懸賞獎勵：${q.rewardTxt}`);
+            saveState(); updateHud(); renderDrawer('events');
+          });
+        }
+        body.appendChild(c);
+      });
+      const ttHdr = document.createElement('div');
+      ttHdr.style.cssText = 'font-size:12px;font-weight:900;color:#c4b5fd;margin:8px 2px 3px;';
+      ttHdr.textContent = `🏅 成就稱號（已解鎖 ${state.titles.length}/4）`;
+      body.appendChild(ttHdr);
+      const tRow = document.createElement('div');
+      tRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;';
+      ['', '屠龍者', 'Boss 獵人', '歐皇 4 洞', '墮天征服者'].forEach(t => {
+        const unlocked = !t || state.titles.includes(t);
+        const active = (state.activeTitle || '') === t;
+        const b = document.createElement('button');
+        b.className = 'inv-mini-btn' + (active ? ' on' : '');
+        b.textContent = t ? `${active ? '★ ' : ''}${t}` : (active ? '★ 無稱號' : '卸下稱號');
+        b.disabled = !unlocked;
+        if (unlocked) {
+          b.addEventListener('click', () => {
+            sfx.unlock(); state.activeTitle = t;
+            showToast(t ? `已配戴稱號：【${t}】` : '已卸下稱號');
+            saveState(); updateHud(); renderDrawer('events');
+          });
+        }
+        tRow.appendChild(b);
+      });
+      body.appendChild(tRow);
     } else if (tab === 'diaShop') {
       titleEl.textContent = `💎 鑽石商店（持有：${fmt(state.diamonds || 0)}）`;
 
@@ -5730,7 +5981,8 @@
     card.innerHTML = `
       <div class="hb-pop-title" style="font-size:15px;display:flex;align-items:center;gap:6px;">${getEquipIconHtml(it, 28)}<span>${refLv ? `<span style="color:#ffd452;">+${refLv}</span> ` : ''}${it.name}</span></div>
       <div style="font-size:11.5px;line-height:1.6;color:#e2e8f0;background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.28);border-radius:10px;padding:9px 11px;">
-        <div>部位：<b style="color:#93c5fd;">${slotLbl[it.slot] || '裝備'}</b>｜限制：<b style="color:${ok ? '#86efac' : '#f87171'};">${jobLabel(it.jobs)}</b></div>
+        <div>品質：<b style="color:${(it.quality && EQUIP_QUALITY_META[it.quality]) ? EQUIP_QUALITY_META[it.quality].color : '#cbd5e1'};">${(it.quality && EQUIP_QUALITY_META[it.quality]) ? EQUIP_QUALITY_META[it.quality].label : '普通'}</b>｜部位：<b style="color:#93c5fd;">${slotLbl[it.slot] || '裝備'}</b>｜限制：<b style="color:${ok ? '#86efac' : '#f87171'};">${jobLabel(it.jobs)}</b></div>
+        ${Array.isArray(it.affixes) && it.affixes.length ? `<div>詞綴：<b style="color:#a7f3d0;">${it.affixes.map(a => `${a.label}+${a.val}${a.unit}`).join(' / ')}</b></div>` : ''}
         <div>數值：${stats.length ? stats.join('｜') : '無基礎屬性加成'}</div>
         <div>卡洞：${cList.length} / ${maxS}｜已插卡：${cList.length ? cList.join('、') : '無'}</div>
         <div>商店售價：<b style="color:#fde68a;">${fmt(getEquipSellPrice(it))} 星幣</b></div>
@@ -5754,9 +6006,9 @@
         else eqSlot = 'acc1';
       }
       const prev = state.gear[eqSlot];
-      state.gear[eqSlot] = { name: it.name, jobs: it.jobs || ['all'], lv: it.lv || 1, refine: it.refine || 0, baseAtk: it.baseAtk || 0, baseHp: it.baseHp || 0, baseDef: it.baseDef || 0, slots: maxS, cards: cList, sellPrice: getEquipSellPrice(it) };
+      state.gear[eqSlot] = { name: it.name, jobs: it.jobs || ['all'], lv: it.lv || 1, refine: it.refine || 0, quality: it.quality || 'common', affixes: it.affixes || [], baseAtk: it.baseAtk || 0, baseHp: it.baseHp || 0, baseDef: it.baseDef || 0, slots: maxS, cards: cList, sellPrice: getEquipSellPrice(it) };
       state.gearBag.splice(idx, 1);
-      if (prev && prev.name !== '無') state.gearBag.unshift({ slot: (eqSlot === 'acc1' || eqSlot === 'acc2') ? 'acc' : eqSlot, name: prev.name, jobs: prev.jobs || ['all'], lv: prev.lv || 1, refine: prev.refine || 0, baseAtk: prev.baseAtk || 0, baseHp: prev.baseHp || 0, baseDef: prev.baseDef || 0, slots: prev.slots !== undefined ? prev.slots : 1, cards: prev.cards || [], sellPrice: getEquipSellPrice(prev), uid: Date.now() + Math.random() });
+      if (prev && prev.name !== '無') state.gearBag.unshift({ slot: (eqSlot === 'acc1' || eqSlot === 'acc2') ? 'acc' : eqSlot, name: prev.name, jobs: prev.jobs || ['all'], lv: prev.lv || 1, refine: prev.refine || 0, quality: prev.quality || 'common', affixes: prev.affixes || [], baseAtk: prev.baseAtk || 0, baseHp: prev.baseHp || 0, baseDef: prev.baseDef || 0, slots: prev.slots !== undefined ? prev.slots : 1, cards: prev.cards || [], sellPrice: getEquipSellPrice(prev), uid: Date.now() + Math.random() });
       window._selGearIdx = 0;
       closeEquipPopup();
       sfx.enhance(true); showToast(`已穿戴：${it.name}`); saveState(); updateHud(); renderDrawer('bag');
@@ -5931,6 +6183,7 @@
     }
     saveState(); updateHud();
   });
+  document.getElementById('btnEventsQuick').addEventListener('click', () => { sfx.unlock(); openDrawer('events'); });
   document.getElementById('btnDiaShopQuick').addEventListener('click', () => { sfx.unlock(); openDrawer('diaShop'); });
   document.getElementById('btnRankQuick').addEventListener('click', async () => {
     sfx.unlock(); openDrawer('rank');
@@ -5945,7 +6198,7 @@
   window.addEventListener('beforeunload', () => saveState(true));
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = '2026-12-28-v47';
+  const GAME_VER = '2026-12-28-v49';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
