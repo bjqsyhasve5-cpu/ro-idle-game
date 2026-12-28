@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-29-v65">
+<meta name="game-version" content="2026-12-29-v66">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -2652,10 +2652,16 @@
       saveState(); updateHud(); renderDrawer('bag');
     });
   }
+  function isMythicGear(it) {
+    if (!it || !it.name) return false;
+    const baseName = String(it.name).replace(/\s*\[\d+\]/, '').trim();
+    return MYTHIC_SET_NAMES.has(baseName);
+  }
   function isSafeToQuickSell(it) {
     if (!it) return false;
     if ((it.refine || 0) > 0) return false;
     if (Array.isArray(it.cards) && it.cards.length > 0) return false;
+    if (isMythicGear(it) && !state.autoSellMythic) return false;
     return true;
   }
   function getQuickSellPreview(nonJobOnly) {
@@ -2672,10 +2678,10 @@
   function quickSellGear(nonJobOnly, refreshTab) {
     const p = getQuickSellPreview(nonJobOnly);
     if (p.count <= 0) {
-      showToast(nonJobOnly ? '沒有可出售的非本職安全裝備' : '沒有可出售的安全裝備（已自動略過 +1 與插卡裝）');
+      showToast(nonJobOnly ? '沒有可出售的非本職安全裝備（已略過 +1／插卡／未允許出售的神裝）' : '沒有可出售的安全裝備（已略過 +1／插卡／未允許出售的神裝）');
       return;
     }
-    const label = nonJobOnly ? '非本職業裝備' : '背包安全裝備（已略過 +1 與插卡裝）';
+    const label = nonJobOnly ? (state.autoSellMythic ? '非本職業裝備（含神裝）' : '非本職業安全裝備（已略過神裝）') : (state.autoSellMythic ? '背包安全裝備（已略過 +1／插卡，含神裝）' : '背包安全裝備（已略過 +1／插卡／神裝）');
     openConfirmModal('💰 一鍵賣裝確認', `確定賣出 ${p.count} 件${label}？\n共可獲得 ${fmt(p.total)} 星幣`, () => {
       let sold = 0, gain = 0;
       state.gearBag = (state.gearBag || []).filter(it => {
@@ -5089,7 +5095,7 @@
             <button class="inv-mini-btn warn" data-act="sell-all">一鍵全賣</button>
             <button class="inv-mini-btn ${state.autoSellEquip ? 'on' : ''}" data-act="auto-tog">自動賣:${state.autoSellEquip ? '開' : '關'}</button>
             <button class="inv-mini-btn ${state.autoSellNonJobOnly ? 'on' : ''}" data-act="auto-job">${state.autoSellNonJobOnly ? '僅非本職' : '含本職'}</button>
-            <button class="inv-mini-btn ${state.autoSellMythic ? 'on' : ''}" data-act="auto-mythic">${state.autoSellMythic ? '神裝:會賣' : '神裝:保留'}</button>
+            <button class="inv-mini-btn ${state.autoSellMythic ? 'on' : ''}" data-act="auto-mythic">${state.autoSellMythic ? '神裝:可賣' : '神裝:鎖定'}</button>
           </div>
         `;
         ctrlBar.querySelector('[data-act="sell-nonjob"]').addEventListener('click', () => { sfx.unlock(); quickSellGear(true, 'bag'); });
@@ -5106,7 +5112,7 @@
         });
         ctrlBar.querySelector('[data-act="auto-mythic"]').addEventListener('click', () => {
           sfx.unlock(); state.autoSellMythic = !state.autoSellMythic;
-          showToast(state.autoSellMythic ? '⚠️ 自動賣裝：已允許賣出極品神裝' : '🛡️ 自動賣裝：保留極品神裝（預設不賣）');
+          showToast(state.autoSellMythic ? '⚠️ 已允許出售神裝（含自動賣裝、一鍵出售與單件賣出）' : '🛡️ 已鎖定神裝（所有出售方式皆無法賣出）');
           saveState(); renderDrawer('bag');
         });
         body.appendChild(ctrlBar);
@@ -5154,7 +5160,7 @@
           const ok = canEquipJob(it);
           const maxS = it.slots !== undefined ? it.slots : (it.slot === 'weapon' ? 2 : 1);
           const det = document.createElement('div'); det.className = 'ro-inv-detail';
-          det.innerHTML = `<div class="card-info"><div class="card-title">[${slotLbl[it.slot] || '裝'}] ${it.refine ? `<span style="color:#ffd452;">+${it.refine}</span> ` : ''}${it.name}</div><div class="card-desc">${it.baseAtk ? `攻+${it.baseAtk} ` : ''}${it.baseDef ? `防+${it.baseDef} ` : ''}${it.baseHp ? `血+${it.baseHp} ` : ''}｜${maxS}洞｜限：${jobLabel(it.jobs)}｜售價 ${fmt(getEquipSellPrice(it))} 星幣${ok ? '' : ' <span style="color:#f87171;">（職業不符）</span>'}</div></div><div style="display:flex;flex-direction:column;gap:4px;"><button class="action-btn" data-act="equip" style="padding:5px 9px;font-size:11px" ${ok ? '' : 'disabled'}>穿戴</button><button class="action-btn secondary" data-act="sell" style="padding:4px 9px;font-size:10.5px">賣出</button></div>`;
+          det.innerHTML = `<div class="card-info"><div class="card-title">[${slotLbl[it.slot] || '裝'}] ${it.refine ? `<span style="color:#ffd452;">+${it.refine}</span> ` : ''}${it.name}</div><div class="card-desc">${it.baseAtk ? `攻+${it.baseAtk} ` : ''}${it.baseDef ? `防+${it.baseDef} ` : ''}${it.baseHp ? `血+${it.baseHp} ` : ''}｜${maxS}洞｜限：${jobLabel(it.jobs)}｜售價 ${fmt(getEquipSellPrice(it))} 星幣${ok ? '' : ' <span style="color:#f87171;">（職業不符）</span>'}</div></div><div style="display:flex;flex-direction:column;gap:4px;"><button class="action-btn" data-act="equip" style="padding:5px 9px;font-size:11px" ${ok ? '' : 'disabled'}>穿戴</button><button class="action-btn secondary" data-act="sell" style="padding:4px 9px;font-size:10.5px${(isMythicGear(it) && !state.autoSellMythic) ? ';opacity:0.55;' : ''}">${(isMythicGear(it) && !state.autoSellMythic) ? '🔒 神裝' : '賣出'}</button></div>`;
           det.querySelector('[data-act="equip"]').addEventListener('click', () => {
             sfx.unlock();
             if (!canEquipJob(it)) { showToast(`職業不符，無法穿戴（限：${jobLabel(it.jobs)}）`); return; }
@@ -5174,9 +5180,21 @@
             sfx.enhance(true); showToast(`已穿戴：${it.name}`); saveState(); updateHud(); renderDrawer('bag');
           });
           det.querySelector('[data-act="sell"]').addEventListener('click', () => {
-            sfx.unlock(); state.gold += getEquipSellPrice(it); state.gearBag.splice(idx, 1);
-            window._selGearIdx = Math.max(0, Math.min(idx, state.gearBag.length - 1));
-            sfx.coin(); showToast(`已賣出 ${it.name}`); saveState(); updateHud(); renderDrawer('bag');
+            sfx.unlock();
+            if (isMythicGear(it) && !state.autoSellMythic) {
+              showToast('🛡️ 神裝已鎖定！請先開啟「神裝:可賣」才能出售');
+              return;
+            }
+            const doSell = () => {
+              state.gold += getEquipSellPrice(it); state.gearBag.splice(idx, 1);
+              window._selGearIdx = Math.max(0, Math.min(idx, state.gearBag.length - 1));
+              sfx.coin(); showToast(`已賣出 ${it.name}`); saveState(); updateHud(); renderDrawer('bag');
+            };
+            if (isMythicGear(it)) {
+              openConfirmModal('⚠️ 確定賣出神裝？', `確定要出售神裝【${it.name}】嗎？\n可獲得 ${fmt(getEquipSellPrice(it))} 星幣`, doSell);
+            } else {
+              doSell();
+            }
           });
           body.appendChild(det);
         }
@@ -5387,7 +5405,7 @@
         sellEqCard.style.cssText = 'flex-direction:column;align-items:stretch;gap:6px;';
         sellEqCard.innerHTML = `
           <div class="card-info">
-            <div class="card-title">⚔️ 裝備一鍵出售（自動略過 +1／插卡裝）</div>
+            <div class="card-title">⚔️ 裝備一鍵出售（略過 +1／插卡${state.autoSellMythic ? '' : '／神裝'}）</div>
             <div class="card-desc">非本職可賣 <b style="color:#fde68a">${njPrev.count} 件（${fmt(njPrev.total)} 星幣）</b>｜全部可賣 <b style="color:#ffd452">${allPrev.count} 件（${fmt(allPrev.total)} 星幣）</b></div>
           </div>
           <div style="display:flex;gap:6px;">
@@ -6604,7 +6622,7 @@
       <div style="display:grid;grid-template-columns:${refable ? '1fr 1fr 1fr' : '1fr 1fr'};gap:6px;">
         <button class="action-btn" data-act="equip" style="padding:8px 4px;font-size:11.5px;" ${ok ? '' : 'disabled'}>${ok ? '穿戴' : '職業不符'}</button>
         ${refable ? `<button class="action-btn" data-act="refine" style="padding:6px 4px;font-size:10.5px;background:linear-gradient(135deg,#b45309,#d97706);" ${canRef ? '' : 'disabled'}>${refLv >= 10 ? '精煉已滿' : `精煉 ${refRate}%<br><span style="font-size:9px;">${refMatName}1+${refFee}z</span>`}</button>` : ''}
-        <button class="action-btn secondary" data-act="sell" style="padding:8px 4px;font-size:11.5px;">賣出</button>
+        <button class="action-btn secondary" data-act="sell" style="padding:8px 4px;font-size:11.5px;${(isMythicGear(it) && !state.autoSellMythic) ? 'opacity:0.55;' : ''}">${(isMythicGear(it) && !state.autoSellMythic) ? '🔒 神裝' : '賣出'}</button>
       </div>
       <button class="action-btn secondary" data-act="close" style="width:100%;padding:6px;font-size:11px;">關閉</button>
     `;
@@ -6678,10 +6696,22 @@
       sfx.enhance(true); showToast(`已穿戴：${it.name}`); saveState(); updateHud(); renderDrawer('bag');
     });
     card.querySelector('[data-act="sell"]').addEventListener('click', () => {
-      sfx.unlock(); state.gold += getEquipSellPrice(it); state.gearBag.splice(idx, 1);
-      window._selGearIdx = Math.max(0, Math.min(idx, state.gearBag.length - 1));
-      closeEquipPopup();
-      sfx.coin(); showToast(`已賣出 ${it.name}`); saveState(); updateHud(); renderDrawer('bag');
+      sfx.unlock();
+      if (isMythicGear(it) && !state.autoSellMythic) {
+        showToast('🛡️ 神裝已鎖定！請先開啟「神裝:可賣」才能出售');
+        return;
+      }
+      const doSell = () => {
+        state.gold += getEquipSellPrice(it); state.gearBag.splice(idx, 1);
+        window._selGearIdx = Math.max(0, Math.min(idx, state.gearBag.length - 1));
+        closeEquipPopup();
+        sfx.coin(); showToast(`已賣出 ${it.name}`); saveState(); updateHud(); renderDrawer('bag');
+      };
+      if (isMythicGear(it)) {
+        openConfirmModal('⚠️ 確定賣出神裝？', `確定要出售神裝【${it.name}】嗎？\n可獲得 ${fmt(getEquipSellPrice(it))} 星幣`, doSell);
+      } else {
+        doSell();
+      }
     });
     bd.classList.add('show');
   }
