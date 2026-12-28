@@ -1589,7 +1589,7 @@
       potInv: { redPot: 10, oraPot: 0, yelPot: 0, whtPot: 0, bluePot: 0 },
       itemInv: { concPot: 0, awakPot: 0, flyWing: 0, bWing: 0 },
       hotbar: [{ kind: 'item', id: 'redPot' }, null, null, null],
-      autoPotCfg: { redPot: true, oraPot: false, yelPot: false, whtPot: false, bluePot: true, awakPot: false, hpPct: 50, spPct: 30 },
+      autoPotCfg: { redPot: true, oraPot: false, yelPot: false, whtPot: false, bluePot: true, awakPot: false, exp5Base: false, exp5Job: false, hpPct: 50, spPct: 30 },
       autoPotion: true, autoBoss: false,
       job, jobLocked: locked,
       mapIdx: 0, maxMapIdx: 1,
@@ -1631,7 +1631,7 @@
         state.stats = Object.assign({ str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1 }, parsed.stats || {});
         state.potInv = Object.assign({ redPot: 0, oraPot: 0, yelPot: 0, whtPot: 0, bluePot: 0 }, parsed.potInv || {});
         state.itemInv = Object.assign({ concPot: 0, awakPot: 0, flyWing: 0, bWing: 0, exp5Base: 0, exp5Job: 0 }, parsed.itemInv || {});
-        state.autoPotCfg = Object.assign({ redPot: true, oraPot: false, yelPot: false, whtPot: false, bluePot: true, awakPot: false, hpPct: 50, spPct: 30 }, parsed.autoPotCfg || {});
+        state.autoPotCfg = Object.assign({ redPot: true, oraPot: false, yelPot: false, whtPot: false, bluePot: true, awakPot: false, exp5Base: false, exp5Job: false, hpPct: 50, spPct: 30 }, parsed.autoPotCfg || {});
         {
           const _hpKeys = ['whtPot', 'yelPot', 'oraPot', 'redPot'];
           const _sel = _hpKeys.find(k => !!state.autoPotCfg[k]);
@@ -2537,6 +2537,15 @@
       const pool = RO_BOSS_EQUIP_DROPS[kind] || ['solarHelm', 'orleansGlv', 'valkMantle', 'variantSh', 'moonDagger'];
       const pickKey = pool[Math.floor(Math.random() * pool.length)];
       const tpl = RO_EQUIP_DB[pickKey];
+      if (tpl && state.autoSellEquip && (!state.autoSellNonJobOnly || !canEquipJob(tpl))) {
+        if (!state.codexGear) state.codexGear = {};
+        state.codexGear[tpl.name] = true;
+        const sellV = getEquipSellPrice(tpl);
+        state.gold = (state.gold || 0) + sellV;
+        showToast(`🪙 自動賣出 Boss 裝備【${tpl.name}】+${fmt(sellV)} 星幣`);
+        saveState(); updateHud();
+        return;
+      }
       if (state.gearBag.length < getEquipCap()) {
         state.gearBag.unshift({ ...tpl, lv: 1, refine: 0, cards: [], uid: Date.now() + Math.random() });
         if (typeof ensureCodex === 'function') ensureCodex();
@@ -2763,6 +2772,18 @@
       state.itemInv.awakPot -= 1;
       hero.aspdPotTimer = 1800; hero.aspdPotMult = 1.15;
       showToast('🔥 自動續喝：狂速藥水（ASPD +15%／30分鐘）');
+      saveState(); updateHud();
+    }
+    if (state.autoPotion && state.autoPotCfg && state.autoPotCfg.exp5Base && !curMap.isSafe && gameStarted && hero.baseExpPotTimer <= 0 && (state.itemInv && state.itemInv.exp5Base > 0)) {
+      state.itemInv.exp5Base -= 1;
+      hero.baseExpPotTimer = 3600;
+      showToast('📘 自動續喝：5倍Base經驗藥水（Base 經驗 ×5／1小時）');
+      saveState(); updateHud();
+    }
+    if (state.autoPotion && state.autoPotCfg && state.autoPotCfg.exp5Job && !curMap.isSafe && gameStarted && hero.jobExpPotTimer <= 0 && (state.itemInv && state.itemInv.exp5Job > 0)) {
+      state.itemInv.exp5Job -= 1;
+      hero.jobExpPotTimer = 3600;
+      showToast('📗 自動續喝：5倍Job經驗藥水（Job 經驗 ×5／1小時）');
       saveState(); updateHud();
     }
 
@@ -4273,12 +4294,12 @@
         ctrlBar.querySelector('[data-act="sell-all"]').addEventListener('click', () => { sfx.unlock(); quickSellGear(false, 'bag'); });
         ctrlBar.querySelector('[data-act="auto-tog"]').addEventListener('click', () => {
           sfx.unlock(); state.autoSellEquip = !state.autoSellEquip;
-          showToast(state.autoSellEquip ? '✅ 已開啟自動賣裝（保留 Boss 掉裝）' : '已關閉自動賣裝');
+          showToast(state.autoSellEquip ? '✅ 已開啟自動賣裝（含 Boss 掉裝）' : '已關閉自動賣裝');
           saveState(); renderDrawer('bag');
         });
         ctrlBar.querySelector('[data-act="auto-job"]').addEventListener('click', () => {
           sfx.unlock(); state.autoSellNonJobOnly = !state.autoSellNonJobOnly;
-          showToast(state.autoSellNonJobOnly ? '自動賣裝：僅賣非本職業' : '自動賣裝：包含本職業一般掉裝');
+          showToast(state.autoSellNonJobOnly ? '自動賣裝：僅賣非本職業' : '自動賣裝：包含本職業掉裝（含 Boss）');
           saveState(); renderDrawer('bag');
         });
         body.appendChild(ctrlBar);
@@ -4795,8 +4816,10 @@
       body.appendChild(spTip);
       const sRow = document.createElement('div'); sRow.className = 'pot-cfg-row';
       [
-        ['bluePot', '💙 藍色藥水', '+80 SP（低於 30% SP 自動喝）', (state.potInv && state.potInv.bluePot) || 0],
-        ['awakPot', '🔥 狂速藥水', 'ASPD +15%（效果結束自動續喝）', (state.itemInv && state.itemInv.awakPot) || 0]
+        ['bluePot',  '💙 藍色藥水',     '+80 SP（低於 30% SP 自動喝）',     (state.potInv && state.potInv.bluePot) || 0],
+        ['awakPot',  '🔥 狂速藥水',     'ASPD +15%（效果結束自動續喝）',   (state.itemInv && state.itemInv.awakPot) || 0],
+        ['exp5Base', '📘 5倍Base經驗',  'Base ×5（效果結束自動續喝）',     (state.itemInv && state.itemInv.exp5Base) || 0],
+        ['exp5Job',  '📗 5倍Job經驗',   'Job ×5（效果結束自動續喝）',      (state.itemInv && state.itemInv.exp5Job) || 0]
       ].forEach(([k, name, healLbl, qty]) => {
         const on = !!state.autoPotCfg[k];
         const t = document.createElement('button');
