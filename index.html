@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-28-v21">
+<meta name="game-version" content="2026-12-28-v22">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -4177,7 +4177,7 @@
     } else if (tab === 'map') {
       titleEl.textContent = '🗺️ 冒險地圖切換';
       MAPS.forEach((m, idx) => {
-        const unlocked = idx <= state.maxMapIdx, current = idx === state.mapIdx;
+        const unlocked = !!m.isTower || idx <= state.maxMapIdx, current = idx === state.mapIdx;
         const card = document.createElement('div'); card.className = 'card';
         card.innerHTML = `
           <div class="card-info">
@@ -5161,7 +5161,7 @@
   window.addEventListener('beforeunload', saveState);
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = '2026-12-28-v21';
+  const GAME_VER = '2026-12-28-v22';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
