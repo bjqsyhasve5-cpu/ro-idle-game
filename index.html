@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-28-v41">
+<meta name="game-version" content="2026-12-28-v42">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -755,7 +755,7 @@
   .r-legend { background: #8c5a0b; color: #ffe08a; }
 
   .toast {
-    position: absolute; top: 124px; left: 50%; transform: translateX(-50%);
+    position: absolute; top: calc(env(safe-area-inset-top, 0px) + 178px); left: 50%; transform: translateX(-50%);
     background: rgba(18,24,33,0.92); color: #ffe7a3;
     border: 1px solid rgba(255,212,82,0.5);
     padding: 6px 14px; border-radius: 999px;
@@ -2759,6 +2759,7 @@
     if (state.autoPotion && hero.hp < hero.maxHp * hpThresh && totalPots() > 0) usePotion(true);
     const spThresh = ((state.autoPotCfg && state.autoPotCfg.spPct) || 30) / 100;
     if (state.autoPotion && state.autoPotCfg && state.autoPotCfg.bluePot && hero.sp < hero.maxSp * spThresh && (state.potInv && state.potInv.bluePot > 0)) useBluePotion(true);
+    const curMap = MAPS[state.mapIdx] || MAPS[0];
     if (state.autoPotion && state.autoPotCfg && state.autoPotCfg.awakPot && !curMap.isSafe && gameStarted && hero.aspdPotTimer <= 0 && (state.itemInv && state.itemInv.awakPot > 0)) {
       state.itemInv.awakPot -= 1;
       hero.aspdPotTimer = 1800; hero.aspdPotMult = 1.15;
@@ -2768,7 +2769,6 @@
 
     spawnTimer -= dt;
     const maxMobs = activeBoss ? 5 : 8;
-    const curMap = MAPS[state.mapIdx] || MAPS[0];
     if (state.autoBoss && !curMap.isTower && !curMap.isSafe && !activeBoss && state.stageKills >= state.stageGoal && gameStarted) {
       spawnEnemy(true); updateHud();
     }
@@ -5689,7 +5689,7 @@
   window.addEventListener('beforeunload', saveState);
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = '2026-12-28-v41';
+  const GAME_VER = '2026-12-28-v42';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
