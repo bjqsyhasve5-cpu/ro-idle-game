@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-29-v67">
+<meta name="game-version" content="2026-12-29-v70">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -2369,8 +2369,23 @@
     return null;
   }
 
+  function isPreviewEnvironment() {
+    const proto = String((typeof location !== 'undefined' && location.protocol) || '').toLowerCase();
+    const host = String((typeof location !== 'undefined' && location.hostname) || '').toLowerCase();
+    if (proto !== 'https:' && proto !== 'http:') return true;
+    if (!host) return true;
+    if (host === 'localhost' || host === '127.0.0.1' || host.endsWith('.local')) return true;
+    if (host.includes('googleusercontent.com') || host.includes('usercontent.goog') || host.includes('gemini.google.com') || host.includes('webcontainer') || host.includes('stackblitz') || host.includes('codesandbox')) return true;
+    try {
+      if (window.self !== window.top && !host.endsWith('workers.dev') && !host.endsWith('pages.dev')) return true;
+    } catch (_) {
+      if (!host.endsWith('workers.dev') && !host.endsWith('pages.dev')) return true;
+    }
+    return false;
+  }
+
   async function sbSyncPlayer() {
-    if (!gameStarted) return;
+    if (!gameStarted || isPreviewEnvironment()) return;
     ensurePlayerIdentity();
     try {
       const d = getStats();
@@ -2916,7 +2931,7 @@
     endureTimer: 0, safetyHits: 0, safetyTimer: 0, concTimer: 0, magnumBuffTimer: 0, buffCd: 0, extraSkCd: 1.5, aspdPotTimer: 0, aspdPotMult: 1.0, baseExpPotTimer: Math.max(0, state.baseExpPotTimer || 0), jobExpPotTimer: Math.max(0, state.jobExpPotTimer || 0)
   };
   let enemies = [], projectiles = [], effects = [], floaters = [], coins = [];
-  let activeBoss = null, shakeMag = 0, hitstopTimer = 0, spawnTimer = 0.2;
+  let activeBoss = null, shakeMag = 0, hitstopTimer = 0, spawnTimer = 0.1;
   let openTab = null, uiTick = 0, rafId = 0, lastTime = 0;
 
   let toastTimer = 0;
@@ -3473,7 +3488,7 @@
     }
 
     spawnTimer -= dt;
-    const maxMobs = activeBoss ? 5 : 8;
+    const maxMobs = activeBoss ? 10 : 16;
     if (!_wbActive && !_arenaActive && state.autoBoss && !curMap.isTower && !curMap.isSafe && !curMap.isExpMap && !activeBoss && state.stageKills >= state.stageGoal && gameStarted) {
       spawnEnemy(true); updateHud();
     }
@@ -3490,7 +3505,7 @@
     }
     else if (spawnTimer <= 0 && enemies.length < maxMobs) {
       spawnEnemy(false);
-      spawnTimer = 0.6 + Math.random() * 0.35;
+      spawnTimer = 0.3 + Math.random() * 0.175;
     }
 
     hero.bob += dt * 4.5;
@@ -6976,7 +6991,7 @@
   window.addEventListener('beforeunload', () => saveState(true));
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = ((document.querySelector('meta[name="game-version"]') || {}).content || '').trim() || '2026-12-29-v67';
+  const GAME_VER = ((document.querySelector('meta[name="game-version"]') || {}).content || '').trim() || '2026-12-29-v70';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
