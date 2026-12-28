@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-28-v37">
+<meta name="game-version" content="2026-12-28-v39">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -2129,17 +2129,9 @@
     const baseSt = state.stats || { str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1 };
     const jb = getJobBonus();
     const sk = state.skills || {};
-    const owlsDex = state.job === 'archer' ? (sk.owlsEye || 0) : 0;
-    const concMult = hero && hero.concTimer > 0 ? (1 + 0.03 * (sk.concentration || 1)) : 1.0;
-    const st = {
-      str: baseSt.str + jb.str,
-      agi: Math.floor((baseSt.agi + jb.agi) * concMult),
-      vit: baseSt.vit + jb.vit,
-      int: baseSt.int + jb.int,
-      dex: Math.floor((baseSt.dex + jb.dex + owlsDex) * concMult),
-      luk: baseSt.luk + jb.luk
-    };
     const slots10 = ['headTop','headMid','headLow','weapon','shield','armor','garment','shoes','acc1','acc2'];
+
+    // 1. Aggregate equipment & card bonuses first so cards/codex feed every RO stat formula
     let rawGearAtk = 0, gearHp = 0, gearDef = 0;
     slots10.forEach(k => {
       const it = state.gear[k];
@@ -2149,31 +2141,6 @@
       gearHp += (it.baseHp || 0);
       gearDef += (it.baseDef || 0) + (it.refine || 0);
     });
-    const c = state.gear.acc1 || { lv: 1 };
-    const job = JOBS[state.job] || JOBS.mage;
-    const isMelee = state.job === 'sword';
-    const isMage = state.job === 'mage';
-    const isRanged = state.job === 'archer';
-
-    // 星境 6-stat formulas
-    const lukBonus = Math.floor(st.luk / 3);
-    const statusPhysAtk = isMelee
-      ? (st.str + Math.floor(st.dex / 5) + lukBonus)
-      : (st.dex + Math.floor(st.str / 5) + lukBonus);
-    const gearAtkMult = isMelee ? (1 + st.str * 0.005) : isRanged ? (1 + st.dex * 0.005) : 1;
-    const skAllStat = state.job === 'archer' ? (sk.trueSight || 0) : 0;
-    const hasWeapon = !!(state.gear.weapon && state.gear.weapon.name && state.gear.weapon.name !== '無');
-    const masteryAtk =
-      (state.job === 'sword' ? (hasWeapon ? (sk.swordMastery || 0) * 4 + (sk.twoHandMastery || 0) * 5 + (sk.spearMastery || 0) * 4 : 0) + (sk.cavalierMastery || 0) * 2 + (sk.auraBlade || 0) * 10 : 0) +
-      (state.job === 'archer' ? (sk.steelCrow || 0) * 5 : 0);
-    const ampMult = state.job === 'mage' ? (1 + (sk.mysticalAmp || 0) * 0.04) : 1.0;
-    const matkRaw = Math.floor(10 + state.lv * 4.5 + st.int * 1.5 + lukBonus + rawGearAtk * 0.55);
-    const physRaw = Math.floor(10 + state.lv * 4.5 + statusPhysAtk + masteryAtk + rawGearAtk * 0.55 * gearAtkMult);
-    const bossBonus = 1 + state.bossClearedCount * 0.10;
-    const cx = getCodexBonus();
-    const rebornAtkMult = state.reborn ? 1.12 : 1.0;
-    const advAtkMult = (state.advJob ? (isMage ? 1.25 : 1.20) : 1.0) * rebornAtkMult * cx.atkMult * ampMult;
-    // Aggregate authentic 星境 card bonuses from all equipped slots!
     let cStr = 0, cAgi = 0, cDex = 0, cAtk = 0, cLuk = 0, cVit = 0, cInt = 0, cHp = 0, cDef = 0, cHit = 0, cFlee = 0, cCrit = 0, cPd = 0;
     let cHpRegen = 0, cUndeadRes = 0, cShadowArmor = false, cHolyArmor = false, cSpLeech = false, cMeteorProc = false;
     const allCardNames = [];
@@ -2195,30 +2162,72 @@
         if (cd.meteorProc) cMeteorProc = true;
       });
     });
-    const allB = cx.allStat + skAllStat;
-    const atk = Math.floor(((isMage ? matkRaw : physRaw) + cAtk + (cStr + allB) * 2) * bossBonus * advAtkMult);
 
-    const maxHp = Math.floor((220 + state.lv * 48 + gearHp) * (isMelee ? 1.18 : 1.0) * (1 + (st.vit + cVit + allB) * 0.01) * (state.reborn ? 1.25 : 1.0) * cx.hpMult) + cHp;
-    const maxSp = Math.floor((50 + state.lv * 10 + (isMage ? 30 : 0)) * (1 + (st.int + cInt + allB) * 0.01) * (state.reborn ? 1.25 : 1.0) * (1 + (state.job === 'mage' ? (sk.soulDrain || 0) * 0.04 : 0)));
+    const cx = getCodexBonus();
+    const skAllStat = state.job === 'archer' ? (sk.trueSight || 0) : 0;
+    const allB = cx.allStat + skAllStat;
+    const owlsDex = state.job === 'archer' ? (sk.owlsEye || 0) : 0;
+    const concMult = hero && hero.concTimer > 0 ? (1 + 0.03 * (sk.concentration || 1)) : 1.0;
+
+    // Effective 6 stats (Base + Job + Cards + Codex/TrueSight + Concentration for AGI/DEX)
+    const st = {
+      str: baseSt.str + jb.str + cStr + allB,
+      agi: Math.floor((baseSt.agi + jb.agi + cAgi + allB) * concMult),
+      vit: baseSt.vit + jb.vit + cVit + allB,
+      int: baseSt.int + jb.int + cInt + allB,
+      dex: Math.floor((baseSt.dex + jb.dex + owlsDex + cDex + allB) * concMult),
+      luk: baseSt.luk + jb.luk + cLuk + allB
+    };
+
+    const c = state.gear.acc1 || { lv: 1 };
+    const job = JOBS[state.job] || JOBS.mage;
+    const isMelee = state.job === 'sword';
+    const isMage = state.job === 'mage';
+    const isRanged = state.job === 'archer';
+
+    // 2. Classic Pre-Renewal RO 6-stat formulas (incl. STR/DEX/INT square tier bonuses!)
+    const lukBonus = Math.floor(st.luk / 3);
+    const strSq = Math.pow(Math.floor(st.str / 10), 2);
+    const dexSq = Math.pow(Math.floor(st.dex / 10), 2);
+    const intMatkSq = Math.floor((Math.pow(Math.floor(st.int / 7), 2) + Math.pow(Math.floor(st.int / 5), 2)) / 2);
+    const statusPhysAtk = isMelee
+      ? (st.str + strSq + Math.floor(st.dex / 5) + lukBonus)
+      : (st.dex + dexSq + Math.floor(st.str / 5) + lukBonus);
+    const gearAtkMult = isMelee ? (1 + st.str * 0.005) : isRanged ? (1 + st.dex * 0.005) : 1;
+    const hasWeapon = !!(state.gear.weapon && state.gear.weapon.name && state.gear.weapon.name !== '無');
+    const masteryAtk =
+      (state.job === 'sword' ? (hasWeapon ? (sk.swordMastery || 0) * 4 + (sk.twoHandMastery || 0) * 5 + (sk.spearMastery || 0) * 4 : 0) + (sk.cavalierMastery || 0) * 2 + (sk.auraBlade || 0) * 10 : 0) +
+      (state.job === 'archer' ? (sk.steelCrow || 0) * 5 : 0);
+    const ampMult = state.job === 'mage' ? (1 + (sk.mysticalAmp || 0) * 0.04) : 1.0;
+    const matkRaw = Math.floor(10 + state.lv * 4.5 + st.int * 1.5 + intMatkSq + lukBonus + rawGearAtk * 0.55);
+    const physRaw = Math.floor(10 + state.lv * 4.5 + statusPhysAtk + masteryAtk + rawGearAtk * 0.55 * gearAtkMult);
+    const bossBonus = 1 + state.bossClearedCount * 0.10;
+    const rebornAtkMult = state.reborn ? 1.12 : 1.0;
+    const advAtkMult = (state.advJob ? (isMage ? 1.25 : 1.20) : 1.0) * rebornAtkMult * cx.atkMult * ampMult;
+    const atk = Math.floor(((isMage ? matkRaw : physRaw) + cAtk) * bossBonus * advAtkMult);
+
+    const maxHp = Math.floor((220 + state.lv * 48 + gearHp) * (isMelee ? 1.18 : 1.0) * (1 + st.vit * 0.01) * (state.reborn ? 1.25 : 1.0) * cx.hpMult) + cHp;
+    const maxSp = Math.floor((50 + state.lv * 10 + (isMage ? 30 : 0)) * (1 + st.int * 0.01) * (state.reborn ? 1.25 : 1.0) * (1 + (state.job === 'mage' ? (sk.soulDrain || 0) * 0.04 : 0)));
     const spRecBonus = state.job === 'mage' ? (sk.spRec || 0) * 1.1 : 0;
     const hpRecBonus = state.job === 'sword' ? (sk.hpRec || 0) * 0.05 : 0;
     const spRegen = 2.2 + st.int * 0.35 + spRecBonus + (state.job === 'mage' ? (sk.soulDrain || 0) : 0);
     const potionMult = 1 + st.vit * 0.02 + hpRecBonus;
 
     const vultBonus = state.job === 'archer' ? (sk.vulturesEye || 0) * 2 : 0;
-    const hit = state.lv + st.dex + cDex + allB + lukBonus + vultBonus + cHit + (state.job === 'sword' && hasWeapon ? (sk.spearMastery || 0) * 2 : 0) + (state.job === 'archer' ? (sk.arrowRepel || 0) * 2 : 0);
-    const flee = state.lv + st.agi + cAgi + allB + Math.floor((st.luk + cLuk + allB) / 5) + cFlee + (state.job === 'archer' ? (sk.windWalk || 0) * 3 : 0);
-    const perfectDodge = 1 + Math.floor((st.luk + cLuk) / 10) + cPd;
-    const def = Math.floor(st.agi / 5) + Math.floor((st.vit + cVit) * 0.6) + gearDef + cDef;
-    const mdef = Math.floor(st.int * 0.7);
+    const hit = state.lv + st.dex + lukBonus + vultBonus + cHit + (state.job === 'sword' && hasWeapon ? (sk.spearMastery || 0) * 2 : 0) + (state.job === 'archer' ? (sk.arrowRepel || 0) * 2 : 0);
+    const flee = state.lv + st.agi + Math.floor(st.luk / 5) + cFlee + (state.job === 'archer' ? (sk.windWalk || 0) * 3 : 0);
+    const perfectDodge = 1 + Math.floor(st.luk / 10) + cPd;
+    const def = Math.floor(st.agi / 5) + st.vit + gearDef + cDef;
+    const mdef = st.int;
     const maxWeight = 2000 + st.str * 30 + ((state.job === 'sword' && (sk.riding || 0) > 0) ? 1000 : 0);
     const moveSpeedMult = ((state.job === 'sword' && (sk.riding || 0) > 0) ? 1.30 : 1.0) * (1 + (state.job === 'archer' ? (sk.windWalk || 0) * 0.02 : 0));
     const rangeBonus = state.job === 'archer' ? (sk.vulturesEye || 0) * 6 : 0;
     const castRed = Math.min(0.95, (st.dex + st.int * 0.5) / 150);
     const potSpd = hero && hero.aspdPotTimer > 0 ? (hero.aspdPotMult || 1.0) : 1.0;
-    const aspdMult = Math.min(2.4, job.atkSpeed * (1 + st.agi * 0.015 + st.dex * 0.004 + (state.job === 'sword' ? (sk.cavalierMastery || 0) * 0.02 : 0)) * potSpd);
+    // Uncapped Pre-Renewal style ASPD scaling (ceiling raised 2.4 -> 3.8, AGI slope 0.015 -> 0.022)
+    const aspdMult = Math.min(3.8, job.atkSpeed * (1 + st.agi * 0.022 + st.dex * 0.004 + (state.job === 'sword' ? (sk.cavalierMastery || 0) * 0.02 : 0)) * potSpd);
     const skCrit = (state.job === 'sword' ? (sk.counterAtk || 0) * 2 : 0) + (state.job === 'archer' ? (sk.arrowRepel || 0) * 2 : 0);
-    const critRate = Math.min(0.80, (12 + (st.luk + cLuk + allB) * 0.3 + cCrit + skCrit + job.critBonus * 100) / 100);
+    const critRate = Math.min(0.80, (12 + st.luk * 0.3 + cCrit + skCrit + job.critBonus * 100) / 100);
     const critMult = 1.72 + (c.lv || 1) * 0.06 + (state.job === 'sword' ? (sk.auraBlade || 0) * 0.03 : 0) + (state.job === 'archer' ? (sk.trueSight || 0) * 0.03 : 0);
 
     return {
@@ -2298,7 +2307,7 @@
   function applyJobChrome() {
     const job = JOBS[state.job];
     document.getElementById('lockedAvatarImg').src = ASSET_URLS[job.portrait];
-    document.getElementById('lockedAvatarTag').textContent = job.name;
+    document.getElementById('lockedAvatarTag').textContent = (state.nickname && state.nickname.trim()) ? state.nickname.trim().slice(0, 6) : job.name;
   }
 
   function spawnEnemy(isBoss = false) {
@@ -3314,7 +3323,7 @@
     ctx.strokeStyle = 'rgba(0,0,0,0.82)'; ctx.lineWidth = 3.2;
     ctx.strokeText(job.name, hero.x, hero.y + 23);
     ctx.fillStyle = '#a8ff8c';
-    ctx.fillText(job.name, hero.x, hero.y + 23);
+    ctx.fillText((state.nickname && state.nickname.trim()) ? state.nickname.trim() : job.name, hero.x, hero.y + 23);
     ctx.restore();
 
     if (hero.calloutTimer > 0 && hero.callout) {
@@ -3574,6 +3583,7 @@
     getEl('dot2').classList.toggle('done', pct >= 66);
 
     getEl('hudLv').textContent = state.lv;
+    const _avTag = getEl('lockedAvatarTag'); if (_avTag) _avTag.textContent = (state.nickname && state.nickname.trim()) ? state.nickname.trim().slice(0, 6) : (JOBS[state.job] ? JOBS[state.job].name : '');
     getEl('hudGold').textContent = fmt(state.gold);
     const diaEl = getEl('hudDia'); if (diaEl) diaEl.textContent = fmt(state.diamonds || 0);
     getEl('hudAtk').textContent = fmt(stats.atk);
@@ -4205,7 +4215,7 @@
           </div>
           <div class="ro-eq-center">
             <img src="${ASSET_URLS[JOBS[state.job].sprite]}" alt="${JOBS[state.job].name}" />
-            <span style="font-size:9.5px;color:#ffe7a3;font-weight:800;">${JOBS[state.job].name}</span>
+            <span style="font-size:9.5px;color:#ffe7a3;font-weight:800;">${(state.nickname && state.nickname.trim()) ? state.nickname.trim() : JOBS[state.job].name}</span>
             <span style="font-size:8.5px;color:#8be9ff;">插卡 ${getStats().totalCards || 0} 張</span>
           </div>
           <div class="ro-eq-col">
@@ -4781,7 +4791,7 @@
         sfx.unlock();
         const nv = (nickCard.querySelector('#inpMyNick').value || '').trim().slice(0, 12);
         if (!nv) { showToast('請輸入暱稱'); return; }
-        state.nickname = nv; saveState();
+        state.nickname = nv; saveState(); updateHud();
         showToast('正在同步暱稱…');
         await sbSyncPlayer();
         await sbLoadLeaderboard(window._rankSort);
@@ -5620,7 +5630,7 @@
   window.addEventListener('beforeunload', saveState);
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = '2026-12-28-v37';
+  const GAME_VER = '2026-12-28-v39';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
