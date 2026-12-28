@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-28-v43">
+<meta name="game-version" content="2026-12-28-v45">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -1481,7 +1481,19 @@
     solarHelm:  { slot: 'headTop', jobs: ['all'],                   name: '耀日戰盔',       baseAtk: 12,  baseHp: 150, baseDef: 6, slots: 0, sellPrice: 70000 },
     plateArmor: { slot: 'armor',   jobs: ['sword'],                 name: '鋼鐵鎖子甲 [1]',   baseAtk: 0,   baseHp: 180, baseDef: 10, slots: 1, sellPrice: 55000 },
     valkMantle: { slot: 'garment', jobs: ['all'],                   name: '天穹披肩 [1]',     baseAtk: 0,   baseHp: 120, baseDef: 5, slots: 1, sellPrice: 48000 },
-    variantSh:  { slot: 'shoes',   jobs: ['all'],                   name: '幻影戰靴 [1]',     baseAtk: 0,   baseHp: 110, baseDef: 5, slots: 1, sellPrice: 46000 }
+    variantSh:  { slot: 'shoes',   jobs: ['all'],                   name: '幻影戰靴 [1]',     baseAtk: 0,   baseHp: 110, baseDef: 5, slots: 1, sellPrice: 46000 },
+    // Endgame mythic gear (exclusively ultra-rare drop from final map 'abbey' Boss 墮天主教)
+    doomBlade:    { slot: 'weapon',  jobs: ['sword'],                 name: '寂滅神劍',         baseAtk: 295, baseHp: 120, baseDef: 4,  slots: 4, sellPrice: 180000 },
+    abyssStaff:   { slot: 'weapon',  jobs: ['mage'],                  name: '永寂聖杖',         baseAtk: 220, baseHp: 90,  baseDef: 2,  slots: 4, sellPrice: 180000 },
+    eclipseBow:   { slot: 'weapon',  jobs: ['archer'],                name: '蝕日神弓',         baseAtk: 205, baseHp: 80,  baseDef: 2,  slots: 4, sellPrice: 180000 },
+    fallenDagger: { slot: 'weapon',  jobs: ['sword','mage','archer'], name: '墮天星刃',         baseAtk: 215, baseHp: 100, baseDef: 3,  slots: 4, sellPrice: 175000 },
+    divineCrown:  { slot: 'headTop', jobs: ['all'],                   name: '終焉聖冠',         baseAtk: 24,  baseHp: 260, baseDef: 10, slots: 4, sellPrice: 150000 },
+    aegisPlate:   { slot: 'armor',   jobs: ['sword'],                 name: '蒼穹神鎧',         baseAtk: 15,  baseHp: 320, baseDef: 16, slots: 4, sellPrice: 160000 },
+    seraphRobe:   { slot: 'armor',   jobs: ['mage'],                  name: '熾天使法袍',       baseAtk: 20,  baseHp: 240, baseDef: 11, slots: 4, sellPrice: 160000 },
+    voidShroud:   { slot: 'armor',   jobs: ['archer'],                name: '幽影獵衣',         baseAtk: 22,  baseHp: 220, baseDef: 11, slots: 4, sellPrice: 160000 },
+    dawnCloak:    { slot: 'garment', jobs: ['all'],                   name: '晨星神翼',         baseAtk: 12,  baseHp: 220, baseDef: 9,  slots: 4, sellPrice: 140000 },
+    astralBoots:  { slot: 'shoes',   jobs: ['all'],                   name: '星穹戰靴',         baseAtk: 10,  baseHp: 210, baseDef: 9,  slots: 4, sellPrice: 140000 },
+    fallenSignet: { slot: 'acc',     jobs: ['all'],                   name: '墮天聖戒',         baseAtk: 26,  baseHp: 140, baseDef: 4,  slots: 4, sellPrice: 155000 }
   };
 
   // Authentic per-monster fixed equipment drop table (normal mobs)
@@ -1510,6 +1522,153 @@
     detale:    ['solarHelm', 'orleansGlv', 'variantSh'],
     fallen:    ['solarHelm', 'berserkAxe', 'moonDagger', 'orleansGlv', 'valkMantle', 'variantSh']
   };
+  // Final-map (abbey) Boss ultra-rare mythic drop pool (2% independent chance per Boss kill)
+  const RO_ENDGAME_BOSS_DROPS = [
+    'doomBlade', 'abyssStaff', 'eclipseBow', 'fallenDagger',
+    'divineCrown', 'aegisPlate', 'seraphRobe', 'voidShroud',
+    'dawnCloak', 'astralBoots', 'fallenSignet'
+  ];
+
+  // Unique crisp vector SVG icon definition for every single equipment item in RO_EQUIP_DB
+  // Format: [shape, primary, accent, auraOrNull]
+  const EQUIP_ICON_MAP = {
+    // Weapons (Sword / Dagger / Axe / Spear)
+    '短劍':       ['dagger',   '#cbd5e1', '#94a3b8', null],
+    '精鋼短刃':   ['dagger',   '#7dd3fc', '#0284c7', '#38bdf8'],
+    '月影秘刃':   ['dagger',   '#a78bfa', '#6366f1', '#c4b5fd'],
+    '墮天星刃':   ['dagger',   '#f472b6', '#fde047', '#ec4899'],
+    '長劍':       ['sword',    '#e2e8f0', '#64748b', null],
+    '武士刀':     ['katana',   '#f1f5f9', '#ef4444', null],
+    '蒼嵐長劍':   ['sword',    '#38bdf8', '#0369a1', '#0ea5e9'],
+    '槍騎兵長矛': ['lance',    '#f59e0b', '#92400e', null],
+    '雙手巨劍':   ['claymore', '#94a3b8', '#f59e0b', null],
+    '蠻荒戰斧':   ['axe',      '#86efac', '#78350f', null],
+    '赤炎巨斧':   ['axe',      '#fb923c', '#dc2626', '#f97316'],
+    '寂滅神劍':   ['claymore', '#c084fc', '#fde047', '#a855f7'],
+    // Weapons (Mage Staves)
+    '木杖':       ['wand',     '#b45309', '#fde68a', null],
+    '智慧魔杖':   ['wand',     '#60a5fa', '#e0e7ff', null],
+    '裂空法杖':   ['staff',    '#22d3ee', '#3b82f6', '#06b6d4'],
+    '巫師魔杖':   ['staff',    '#a855f7', '#f0abfc', '#c084fc'],
+    '永寂聖杖':   ['staff',    '#818cf8', '#fef08a', '#6366f1'],
+    // Weapons (Archer Bows)
+    '短弓':       ['bow',      '#d97706', '#fef3c7', null],
+    '十字弓':     ['crossbow', '#78716c', '#fbbf24', null],
+    '疾風重弓':   ['bow',      '#34d399', '#065f46', '#10b981'],
+    '獵弓':       ['bow',      '#65a30d', '#facc15', null],
+    '蝕日神弓':   ['bow',      '#fb7185', '#fde047', '#f43f5e'],
+    // Head Top
+    '白羽法帽':   ['hat',      '#f8fafc', '#60a5fa', null],
+    '巫師帽':     ['hat',      '#4338ca', '#fbbf24', null],
+    '鐵頭盔':     ['helm',     '#94a3b8', '#475569', null],
+    '鋼盔':       ['helm',     '#cbd5e1', '#f59e0b', null],
+    '羽飾獵帽':   ['hat',      '#16a34a', '#f87171', null],
+    '耀日戰盔':   ['crown',    '#fbbf24', '#ef4444', '#f59e0b'],
+    '終焉聖冠':   ['crown',    '#fef08a', '#c084fc', '#fde047'],
+    // Head Mid
+    '眼鏡':       ['glasses',  '#e2e8f0', '#38bdf8', null],
+    '妖精耳朵':   ['elfEar',   '#86efac', '#f9a8d4', null],
+    '望遠鏡':     ['binoc',    '#d97706', '#38bdf8', null],
+    '面具':       ['mask',     '#64748b', '#ef4444', null],
+    // Head Low
+    '口罩':       ['mask',     '#f8fafc', '#93c5fd', null],
+    '草葉':       ['leaf',     '#4ade80', '#166534', null],
+    '幸運口笛':   ['whistle',  '#fde047', '#f97316', null],
+    '鐵口罩':     ['mask',     '#475569', '#94a3b8', null],
+    // Shield
+    '鐵盾':       ['shield',   '#94a3b8', '#475569', null],
+    '圓盾':       ['shield',   '#d97706', '#fde68a', null],
+    '鏡盾':       ['shield',   '#7dd3fc', '#f8fafc', '#38bdf8'],
+    // Armor
+    '粗布衣':     ['tights',   '#d6d3d1', '#78716c', null],
+    '絲質外袍':   ['robe',     '#f472b6', '#fbcfe8', null],
+    '晨曦長袍':   ['robe',     '#fde68a', '#f59e0b', '#fbbf24'],
+    '輕影獵裝':   ['tights',   '#22c55e', '#14532d', null],
+    '鎖子甲':     ['armor',    '#cbd5e1', '#475569', null],
+    '鋼鐵鎖子甲': ['armor',    '#64748b', '#38bdf8', null],
+    '蒼穹神鎧':   ['armor',    '#38bdf8', '#fde047', '#0ea5e9'],
+    '熾天使法袍': ['robe',     '#f8fafc', '#f472b6', '#e879f9'],
+    '幽影獵衣':   ['tights',   '#6366f1', '#22d3ee', '#4f46e5'],
+    // Garment
+    '披肩':       ['cloak',    '#a16207', '#fde68a', null],
+    '斗篷':       ['cloak',    '#475569', '#94a3b8', null],
+    '霜絨圍巾':   ['scarf',    '#bae6fd', '#0284c7', null],
+    '天穹披肩':   ['cloak',    '#e2e8f0', '#fbbf24', '#f59e0b'],
+    '晨星神翼':   ['wing',     '#fef08a', '#38bdf8', '#fbbf24'],
+    // Shoes
+    '長靴':       ['boots',    '#92400e', '#451a03', null],
+    '魔法靴':     ['boots',    '#7c3aed', '#c4b5fd', null],
+    '玻璃鞋':     ['slipper',  '#bae6fd', '#f8fafc', '#38bdf8'],
+    '幻影戰靴':   ['boots',    '#334155', '#22d3ee', '#06b6d4'],
+    '星穹戰靴':   ['boots',    '#fde047', '#818cf8', '#a78bfa'],
+    // Accessories
+    '魔力胸針':   ['brooch',   '#60a5fa', '#e0e7ff', null],
+    '防禦手套':   ['glove',    '#d97706', '#fef3c7', null],
+    '力量戒指':   ['ring',     '#ef4444', '#fbbf24', null],
+    '耳環':       ['earring',  '#34d399', '#fef08a', null],
+    '秘法之戒':   ['ring',     '#a855f7', '#38bdf8', '#c084fc'],
+    '敏捷別針':   ['brooch',   '#4ade80', '#fde047', null],
+    '星辰手套':   ['glove',    '#818cf8', '#fde047', '#6366f1'],
+    '墮天聖戒':   ['ring',     '#f43f5e', '#fef08a', '#fb7185']
+  };
+  const _EQUIP_SLOT_FALLBACK = {
+    weapon: ['sword', '#cbd5e1', '#64748b', null],
+    headTop: ['hat', '#94a3b8', '#475569', null],
+    headMid: ['glasses', '#cbd5e1', '#38bdf8', null],
+    headLow: ['mask', '#cbd5e1', '#94a3b8', null],
+    shield: ['shield', '#94a3b8', '#475569', null],
+    armor: ['armor', '#94a3b8', '#475569', null],
+    garment: ['cloak', '#94a3b8', '#475569', null],
+    shoes: ['boots', '#94a3b8', '#475569', null],
+    acc: ['ring', '#fbbf24', '#f59e0b', null],
+    acc1: ['ring', '#fbbf24', '#f59e0b', null],
+    acc2: ['ring', '#fbbf24', '#f59e0b', null]
+  };
+  function getEquipIconHtml(item, size = 26) {
+    if (!item) return '';
+    const baseName = String(item.name || '').replace(/\s*\[\d+\]\s*$/, '').trim();
+    const def = EQUIP_ICON_MAP[baseName] || _EQUIP_SLOT_FALLBACK[item.slot] || ['sword', '#cbd5e1', '#64748b', null];
+    const [sh, c1, c2, aura] = def;
+    const g = aura ? `<circle cx="16" cy="16" r="13" fill="${aura}" opacity="0.22"/><circle cx="16" cy="16" r="13" fill="none" stroke="${aura}" stroke-width="1" opacity="0.55"/>` : '';
+    let body = '';
+    switch (sh) {
+      case 'dagger':   body = `<path d="M23 7l2 2-11 11-3-3z" fill="${c1}" stroke="#0f172a" stroke-width="1"/><path d="M10 16l6 6-1.5 1.5-6-6z" fill="${c2}"/><path d="M8 24l3-3" stroke="${c2}" stroke-width="2.6" stroke-linecap="round"/>`; break;
+      case 'sword':    body = `<path d="M25 5l2 2-13 13-3-3z" fill="${c1}" stroke="#0f172a" stroke-width="1"/><path d="M9 16l7 7-1.6 1.6-7-7z" fill="${c2}"/><path d="M7 25l4-4" stroke="${c2}" stroke-width="2.8" stroke-linecap="round"/>`; break;
+      case 'katana':   body = `<path d="M26 5c-4 1-11 6-15 13l2 2c6-4 12-11 13-15z" fill="${c1}" stroke="#0f172a" stroke-width="0.9"/><path d="M9.5 17.5l5 5" stroke="${c2}" stroke-width="2.4" stroke-linecap="round"/><path d="M6.5 25.5l4-4" stroke="${c2}" stroke-width="2.6" stroke-linecap="round"/>`; break;
+      case 'claymore': body = `<path d="M26 4l2 2-12 14-4-4z" fill="${c1}" stroke="#0f172a" stroke-width="1"/><path d="M8 15l9 9-1.8 1.8-9-9z" fill="${c2}"/><path d="M6 26l5-5" stroke="${c2}" stroke-width="3" stroke-linecap="round"/><circle cx="6" cy="26" r="1.8" fill="${c2}"/>`; break;
+      case 'lance':    body = `<path d="M6 26L23 9" stroke="${c2}" stroke-width="2.6" stroke-linecap="round"/><path d="M27 5l-2 9-4-1-1-4z" fill="${c1}" stroke="#0f172a" stroke-width="0.9"/>`; break;
+      case 'axe':      body = `<path d="M7 25L21 11" stroke="${c2}" stroke-width="2.8" stroke-linecap="round"/><path d="M16 7c5-2 9 1 10 6-3 1-5 2-6 5l-6-6c2-1 2-3 2-5z" fill="${c1}" stroke="#0f172a" stroke-width="0.9"/>`; break;
+      case 'wand':     body = `<path d="M8 24L21 11" stroke="${c1}" stroke-width="2.8" stroke-linecap="round"/><circle cx="22.5" cy="9.5" r="4" fill="${c2}" stroke="#0f172a" stroke-width="0.8"/>`; break;
+      case 'staff':    body = `<path d="M8 26L20 12" stroke="${c1}" stroke-width="2.6" stroke-linecap="round"/><path d="M18 5c5 0 8 4 6 9-2-3-5-4-8-3 1-2 1-4 2-6z" fill="${c2}" stroke="#0f172a" stroke-width="0.7"/><circle cx="22" cy="9" r="2.2" fill="#fff"/>`; break;
+      case 'bow':      body = `<path d="M10 6c9 3 12 10 9 20" fill="none" stroke="${c1}" stroke-width="3" stroke-linecap="round"/><line x1="10" y1="6" x2="19" y2="26" stroke="${c2}" stroke-width="1.2"/><line x1="9" y1="19" x2="25" y2="11" stroke="${c2}" stroke-width="1.8"/>`; break;
+      case 'crossbow': body = `<path d="M7 14c6-5 12-5 18 0" fill="none" stroke="${c1}" stroke-width="2.8" stroke-linecap="round"/><line x1="16" y1="7" x2="16" y2="26" stroke="${c2}" stroke-width="2.6" stroke-linecap="round"/><line x1="7" y1="14" x2="25" y2="14" stroke="#e2e8f0" stroke-width="1.1"/>`; break;
+      case 'hat':      body = `<path d="M16 5l7 15H9z" fill="${c1}" stroke="#0f172a" stroke-width="0.9"/><ellipse cx="16" cy="21" rx="11" ry="3.2" fill="${c2}" stroke="#0f172a" stroke-width="0.9"/>`; break;
+      case 'helm':     body = `<path d="M7 19c0-7 4-11 9-11s9 4 9 11v5H7z" fill="${c1}" stroke="#0f172a" stroke-width="1"/><path d="M10 18h12v3H10z" fill="#0f172a"/><path d="M16 6v8" stroke="${c2}" stroke-width="2.2"/>`; break;
+      case 'crown':    body = `<path d="M5 23L7 10l5 5 4-8 4 8 5-5 2 13z" fill="${c1}" stroke="#0f172a" stroke-width="0.9"/><circle cx="16" cy="18" r="2.2" fill="${c2}"/><rect x="6" y="22" width="20" height="3" rx="1" fill="${c2}"/>`; break;
+      case 'shield':   body = `<path d="M16 5l10 3v7c0 6-4 10-10 12C10 25 6 21 6 15V8z" fill="${c1}" stroke="#0f172a" stroke-width="1"/><path d="M16 8v15M10 14h12" stroke="${c2}" stroke-width="2.2" stroke-linecap="round"/>`; break;
+      case 'armor':    body = `<path d="M9 8l4-2h6l4 2 3 5-4 3v10H10V16l-4-3z" fill="${c1}" stroke="#0f172a" stroke-width="1"/><path d="M13 11h6v9h-6z" fill="${c2}" opacity="0.85"/>`; break;
+      case 'robe':     body = `<path d="M11 6h10l5 8-3 2v11H9V16l-3-2z" fill="${c1}" stroke="#0f172a" stroke-width="0.9"/><path d="M15 6h2v21h-2z" fill="${c2}"/>`; break;
+      case 'tights':   body = `<path d="M10 7h12l4 6-3 2-1 11H10L9 15l-3-2z" fill="${c1}" stroke="#0f172a" stroke-width="0.9"/><path d="M9.5 18h13" stroke="${c2}" stroke-width="2.2"/>`; break;
+      case 'cloak':    body = `<path d="M10 7h12l4 19-10-3-10 3z" fill="${c1}" stroke="#0f172a" stroke-width="0.9"/><path d="M10 7l6 5 6-5" fill="none" stroke="${c2}" stroke-width="2"/>`; break;
+      case 'scarf':    body = `<rect x="7" y="10" width="18" height="6" rx="3" fill="${c1}" stroke="#0f172a" stroke-width="0.9"/><path d="M18 15l3 10h-5l-1-10z" fill="${c2}" stroke="#0f172a" stroke-width="0.8"/>`; break;
+      case 'wing':     body = `<path d="M16 17c-5-8-12-9-12-3 0 5 5 8 12 8zm0 0c5-8 12-9 12-3 0 5-5 8-12 8z" fill="${c1}" stroke="#0f172a" stroke-width="0.9"/><circle cx="16" cy="17" r="2.6" fill="${c2}"/>`; break;
+      case 'boots':    body = `<path d="M10 6h7v12l8 2v5H9V6z" fill="${c1}" stroke="#0f172a" stroke-width="1"/><path d="M9 22h16" stroke="${c2}" stroke-width="2.2"/>`; break;
+      case 'slipper':  body = `<path d="M6 19c3-1 6-6 9-6 2 3 6 4 11 4v5H6z" fill="${c1}" stroke="#0f172a" stroke-width="0.9"/><circle cx="20" cy="17" r="2" fill="${c2}"/>`; break;
+      case 'ring':     body = `<circle cx="16" cy="18" r="7.5" fill="none" stroke="${c1}" stroke-width="3.2"/><path d="M16 6l3.5 4.5-3.5 3.5-3.5-3.5z" fill="${c2}" stroke="#0f172a" stroke-width="0.8"/>`; break;
+      case 'glove':    body = `<path d="M10 17V9a2 2 0 014 0v4-6a2 2 0 014 0v5-4a2 2 0 014 0v10c0 5-3 7-7 7s-5-3-5-8z" fill="${c1}" stroke="#0f172a" stroke-width="0.9"/><rect x="10" y="21" width="11" height="3" rx="1" fill="${c2}"/>`; break;
+      case 'earring':  body = `<circle cx="16" cy="10" r="3" fill="none" stroke="${c2}" stroke-width="2"/><path d="M16 14l5 6-5 6-5-6z" fill="${c1}" stroke="#0f172a" stroke-width="0.9"/>`; break;
+      case 'brooch':   body = `<circle cx="16" cy="16" r="8" fill="${c2}" stroke="#0f172a" stroke-width="1"/><path d="M16 10l4 6-4 6-4-6z" fill="${c1}"/>`; break;
+      case 'glasses':  body = `<rect x="4" y="13" width="10" height="7" rx="2" fill="${c2}" fill-opacity="0.45" stroke="${c1}" stroke-width="2"/><rect x="18" y="13" width="10" height="7" rx="2" fill="${c2}" fill-opacity="0.45" stroke="${c1}" stroke-width="2"/><line x1="14" y1="16" x2="18" y2="16" stroke="${c1}" stroke-width="2"/>`; break;
+      case 'elfEar':   body = `<path d="M13 18C7 14 5 9 4 6c5 1 9 4 11 10zm6 0c6-4 8-9 9-12-5 1-9 4-11 10z" fill="${c1}" stroke="#0f172a" stroke-width="0.9"/><circle cx="12" cy="15" r="1.5" fill="${c2}"/><circle cx="20" cy="15" r="1.5" fill="${c2}"/>`; break;
+      case 'binoc':    body = `<circle cx="10" cy="18" r="6" fill="${c1}" stroke="#0f172a" stroke-width="1"/><circle cx="22" cy="18" r="6" fill="${c1}" stroke="#0f172a" stroke-width="1"/><circle cx="10" cy="18" r="3.2" fill="${c2}"/><circle cx="22" cy="18" r="3.2" fill="${c2}"/><rect x="13" y="12" width="6" height="4" fill="#475569"/>`; break;
+      case 'mask':     body = `<path d="M6 12h20v6c0 5-4 8-10 8s-10-3-10-8z" fill="${c1}" stroke="#0f172a" stroke-width="1"/><path d="M9 17h14" stroke="${c2}" stroke-width="1.8" stroke-linecap="round"/>`; break;
+      case 'leaf':     body = `<path d="M7 24C7 13 14 7 25 7c0 11-6 18-18 17z" fill="${c1}" stroke="#0f172a" stroke-width="0.9"/><path d="M7 24L22 9" stroke="${c2}" stroke-width="1.6"/>`; break;
+      case 'whistle':  body = `<circle cx="13" cy="18" r="6.5" fill="${c1}" stroke="#0f172a" stroke-width="1"/><path d="M17 13h10v5h-8z" fill="${c2}" stroke="#0f172a" stroke-width="0.9"/>`; break;
+      default:         body = `<rect x="8" y="8" width="16" height="16" rx="4" fill="${c1}" stroke="${c2}" stroke-width="2"/>`;
+    }
+    return `<svg viewBox="0 0 32 32" width="${size}" height="${size}" style="display:inline-block;vertical-align:middle;flex-shrink:0;" aria-hidden="true">${g}${body}</svg>`;
+  }
+
 
   const RO_BOSSES = {
     slime: { name: '聖翼史萊姆', lv: 20, hp: 1200,  atkMin: 45,  atkMax: 65,  def: 5,  mdef: 15, baseExp: 163,  jobExp: 144,  elem: '聖' },
@@ -1585,7 +1744,7 @@
       fireConv: false, autoHunt: true,
       statPoints: 10,
       stats: { str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1 },
-      gold: 150, diamonds: 0, phracon: 2, elunium: 0, loot: {}, cards: [], gearBag: [], equipCap: 24, itemCap: 18, autoSellEquip: false, autoSellNonJobOnly: true, potions: 10,
+      gold: 150, diamonds: 0, phracon: 2, elunium: 0, loot: {}, cards: [], gearBag: [], equipCap: 24, itemCap: 18, autoSellEquip: false, autoSellNonJobOnly: true, autoSellMythic: false, potions: 10,
       potInv: { redPot: 10, oraPot: 0, yelPot: 0, whtPot: 0, bluePot: 0 },
       itemInv: { concPot: 0, awakPot: 0, flyWing: 0, bWing: 0 },
       hotbar: [{ kind: 'item', id: 'redPot' }, null, null, null],
@@ -2510,7 +2669,7 @@
         state.bossClearedCount += 1;
       }
       state.phracon = (state.phracon || 0) + 2; state.potions = totalPots(); state.stageKills = 0;
-      dropFixedRoGear(e.kind, true);
+      dropFixedRoGear(e.kind, true, !!e.isTowerBoss);
       if (state.mapIdx >= state.maxMapIdx && state.mapIdx < MAPS.length - 1) {
         state.maxMapIdx = state.mapIdx + 1;
         showToast(`🎉 擊敗 ${e.name}！解鎖新地圖：${MAPS[state.maxMapIdx].name}`);
@@ -2554,29 +2713,57 @@
     }
   }
 
-  function dropFixedRoGear(kind, isBoss) {
+  function rollDropSlots() {
+    return 1 + Math.floor(Math.random() * 4); // 1~4 random card slots
+  }
+
+  function dropFixedRoGear(kind, isBoss, isTowerBoss = false) {
     const list = RO_MOB_EQUIP_DROPS[kind] || [];
     if (!Array.isArray(state.gearBag)) state.gearBag = [];
     if (isBoss) {
       const pool = RO_BOSS_EQUIP_DROPS[kind] || ['solarHelm', 'orleansGlv', 'valkMantle', 'variantSh', 'moonDagger'];
       const pickKey = pool[Math.floor(Math.random() * pool.length)];
       const tpl = RO_EQUIP_DB[pickKey];
+      const rolledSlots = rollDropSlots();
       if (tpl && state.autoSellEquip && (!state.autoSellNonJobOnly || !canEquipJob(tpl))) {
         if (!state.codexGear) state.codexGear = {};
         state.codexGear[tpl.name] = true;
         const sellV = getEquipSellPrice(tpl);
         state.gold = (state.gold || 0) + sellV;
-        showToast(`🪙 自動賣出 Boss 裝備【${tpl.name}】+${fmt(sellV)} 星幣`);
+        showToast(`🪙 自動賣出 Boss 裝備【${tpl.name}】(${rolledSlots}洞) +${fmt(sellV)} 星幣`);
         saveState(); updateHud();
-        return;
-      }
-      if (state.gearBag.length < getEquipCap()) {
-        state.gearBag.unshift({ ...tpl, lv: 1, refine: 0, cards: [], uid: Date.now() + Math.random() });
+      } else if (tpl && state.gearBag.length < getEquipCap()) {
+        state.gearBag.unshift({ ...tpl, slots: rolledSlots, lv: 1, refine: 0, cards: [], uid: Date.now() + Math.random() });
         if (typeof ensureCodex === 'function') ensureCodex();
-        showToast(`👑 Boss 掉落：【${tpl.name}】（固定素質）`);
+        showToast(`👑 Boss 掉落：【${tpl.name}】(${rolledSlots}洞)`);
         saveState();
-      } else {
+      } else if (tpl) {
         showToast(`⚠️ 裝備背包已滿（${getEquipCap()}格），Boss 掉落未能收入！`);
+      }
+
+      // Independent 2% ultra-rare mythic drop ONLY from final normal map ('abbey') Boss 墮天主教
+      const curMap = MAPS[state.mapIdx];
+      if (!isTowerBoss && kind === 'fallen' && curMap && curMap.id === 'abbey' && Math.random() < 0.02) {
+        const mKey = RO_ENDGAME_BOSS_DROPS[Math.floor(Math.random() * RO_ENDGAME_BOSS_DROPS.length)];
+        const mTpl = RO_EQUIP_DB[mKey];
+        const mSlots = rollDropSlots();
+        if (mTpl) {
+          if (state.autoSellEquip && state.autoSellMythic && (!state.autoSellNonJobOnly || !canEquipJob(mTpl))) {
+            if (!state.codexGear) state.codexGear = {};
+            state.codexGear[mTpl.name] = true;
+            const mSell = getEquipSellPrice(mTpl);
+            state.gold = (state.gold || 0) + mSell;
+            showToast(`🪙 自動賣出神裝【${mTpl.name}】(${mSlots}洞) +${fmt(mSell)} 星幣`);
+            saveState(); updateHud();
+          } else if (state.gearBag.length < getEquipCap()) {
+            state.gearBag.unshift({ ...mTpl, slots: mSlots, lv: 1, refine: 0, cards: [], uid: Date.now() + Math.random() });
+            if (typeof ensureCodex === 'function') ensureCodex();
+            showToast(`🌌 極稀有神裝掉落：【${mTpl.name}】(${mSlots}洞)！`);
+            saveState();
+          } else {
+            showToast(`⚠️ 裝備背包已滿（${getEquipCap()}格），神裝掉落未能收入！`);
+          }
+        }
       }
       return;
     }
@@ -2584,19 +2771,20 @@
       if (Math.random() < chance) {
         const tpl = RO_EQUIP_DB[key];
         if (!tpl) return;
+        const rolledSlots = rollDropSlots();
         if (state.autoSellEquip && (!state.autoSellNonJobOnly || !canEquipJob(tpl))) {
           if (!state.codexGear) state.codexGear = {};
           state.codexGear[tpl.name] = true;
           const sellV = getEquipSellPrice(tpl);
           state.gold = (state.gold || 0) + sellV;
-          showToast(`🪙 自動賣出【${tpl.name}】+${fmt(sellV)} 星幣`);
+          showToast(`🪙 自動賣出【${tpl.name}】(${rolledSlots}洞) +${fmt(sellV)} 星幣`);
           saveState(); updateHud();
           return;
         }
         if (state.gearBag.length < getEquipCap()) {
-          state.gearBag.unshift({ ...tpl, lv: 1, refine: 0, cards: [], uid: Date.now() + Math.random() });
+          state.gearBag.unshift({ ...tpl, slots: rolledSlots, lv: 1, refine: 0, cards: [], uid: Date.now() + Math.random() });
           if (typeof ensureCodex === 'function') ensureCodex();
-          showToast(`🎁 掉落裝備：【${tpl.name}】（已放入背包）`);
+          showToast(`🎁 掉落裝備：【${tpl.name}】(${rolledSlots}洞，已放入背包)`);
           saveState();
         } else {
           showToast(`⚠️ 裝備背包已滿（${getEquipCap()}格），可擴充或開啟自動賣裝`);
@@ -4323,6 +4511,7 @@
             <button class="inv-mini-btn warn" data-act="sell-all">一鍵全賣</button>
             <button class="inv-mini-btn ${state.autoSellEquip ? 'on' : ''}" data-act="auto-tog">自動賣:${state.autoSellEquip ? '開' : '關'}</button>
             <button class="inv-mini-btn ${state.autoSellNonJobOnly ? 'on' : ''}" data-act="auto-job">${state.autoSellNonJobOnly ? '僅非本職' : '含本職'}</button>
+            <button class="inv-mini-btn ${state.autoSellMythic ? 'on' : ''}" data-act="auto-mythic">${state.autoSellMythic ? '神裝:會賣' : '神裝:保留'}</button>
           </div>
         `;
         ctrlBar.querySelector('[data-act="sell-nonjob"]').addEventListener('click', () => { sfx.unlock(); quickSellGear(true, 'bag'); });
@@ -4335,6 +4524,11 @@
         ctrlBar.querySelector('[data-act="auto-job"]').addEventListener('click', () => {
           sfx.unlock(); state.autoSellNonJobOnly = !state.autoSellNonJobOnly;
           showToast(state.autoSellNonJobOnly ? '自動賣裝：僅賣非本職業' : '自動賣裝：包含本職業掉裝（含 Boss）');
+          saveState(); renderDrawer('bag');
+        });
+        ctrlBar.querySelector('[data-act="auto-mythic"]').addEventListener('click', () => {
+          sfx.unlock(); state.autoSellMythic = !state.autoSellMythic;
+          showToast(state.autoSellMythic ? '⚠️ 自動賣裝：已允許賣出極品神裝' : '🛡️ 自動賣裝：保留極品神裝（預設不賣）');
           saveState(); renderDrawer('bag');
         });
         body.appendChild(ctrlBar);
@@ -4350,7 +4544,7 @@
           const cell = document.createElement('button');
           cell.className = 'ro-inv-cell' + (window._selGearIdx === idx ? ' selected' : '') + (ok ? '' : ' cant-equip');
           const cCnt = Array.isArray(it.cards) ? it.cards.length : 0;
-          cell.innerHTML = `${it.refine ? `<span class="c-ref">+${it.refine}</span>` : ''}<span>${slotIco[it.slot] || '🎒'}</span><span class="c-name">${it.name.replace(/\s*\[\d+\]/,'').slice(0,4)}</span>${cCnt > 0 ? `<span class="c-qty" style="color:#7dd3fc;">◆${cCnt}</span>` : ''}`;
+          cell.innerHTML = `${it.refine ? `<span class="c-ref">+${it.refine}</span>` : ''}${getEquipIconHtml(it, 26)}<span class="c-name">${it.name.replace(/\s*\[\d+\]/,'').slice(0,4)}</span>${cCnt > 0 ? `<span class="c-qty" style="color:#7dd3fc;">◆${cCnt}</span>` : ''}`;
           cell.addEventListener('click', () => { sfx.unlock(); window._selGearIdx = idx; renderDrawer('bag'); openEquipPopup(idx); });
           grid.appendChild(cell);
         });
@@ -5529,7 +5723,7 @@
     const cList = Array.isArray(it.cards) ? it.cards : [];
     const ok = canEquipJob(it);
     card.innerHTML = `
-      <div class="hb-pop-title" style="font-size:15px;">${slotIco[it.slot] || '🎒'} ${refLv ? `<span style="color:#ffd452;">+${refLv}</span> ` : ''}${it.name}</div>
+      <div class="hb-pop-title" style="font-size:15px;display:flex;align-items:center;gap:6px;">${getEquipIconHtml(it, 28)}<span>${refLv ? `<span style="color:#ffd452;">+${refLv}</span> ` : ''}${it.name}</span></div>
       <div style="font-size:11.5px;line-height:1.6;color:#e2e8f0;background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.28);border-radius:10px;padding:9px 11px;">
         <div>部位：<b style="color:#93c5fd;">${slotLbl[it.slot] || '裝備'}</b>｜限制：<b style="color:${ok ? '#86efac' : '#f87171'};">${jobLabel(it.jobs)}</b></div>
         <div>數值：${stats.length ? stats.join('｜') : '無基礎屬性加成'}</div>
@@ -5746,7 +5940,7 @@
   window.addEventListener('beforeunload', () => saveState(true));
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = '2026-12-28-v43';
+  const GAME_VER = '2026-12-28-v45';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
