@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-28-v50">
+<meta name="game-version" content="2026-12-28-v59">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -870,7 +870,7 @@
             <button class="hud-pill-btn bag-btn" id="btnMarketQuick" style="height:24px;padding:0 4px;font-size:10px;pointer-events:auto;" title="星鑽交易所">⚖️ 交易</button>
             <button class="hud-pill-btn shop-btn" id="btnShopQuick" style="height:24px;padding:0 4px;font-size:10px;pointer-events:auto;" title="商店（買賣／星幣）">🏪 商店</button>
             <button class="hud-pill-btn" id="btnDiaShopQuick" style="height:24px;padding:0 4px;font-size:10px;background:linear-gradient(135deg,rgba(3,105,161,0.94),rgba(14,165,233,0.92));border-color:rgba(125,211,252,0.9);pointer-events:auto;" title="鑽石商店">💎 鑽石</button>
-            <button class="hud-pill-btn" id="btnEventsQuick" style="height:24px;padding:0 4px;font-size:10px;background:linear-gradient(135deg,rgba(88,28,135,0.92),rgba(147,51,234,0.9));border-color:rgba(216,180,254,0.85);pointer-events:auto;" title="每日懸賞・稱號・世界王">🎯 懸賞</button>
+            <button class="hud-pill-btn" id="btnEventsQuick" style="height:24px;padding:0 4px;font-size:10px;background:linear-gradient(135deg,rgba(88,28,135,0.92),rgba(147,51,234,0.9));border-color:rgba(216,180,254,0.85);pointer-events:auto;" title="每日活動・稱號・世界王">🎯 活動</button>
             <button class="hud-pill-btn" id="btnRankQuick" style="height:24px;padding:0 4px;font-size:10px;background:linear-gradient(135deg,rgba(146,64,14,0.92),rgba(202,138,4,0.92));border-color:rgba(253,224,71,0.85);pointer-events:auto;" title="真實玩家排行榜">🏆 排行</button>
           </div>
           <div class="hud-stat-row" style="margin-top:1px;gap:6px;">
@@ -1586,13 +1586,17 @@
   function ensureDaily() {
     const tk = todayKey();
     if (!state.daily || state.daily.date !== tk) {
-      state.daily = { date: tk, kills: 0, boss: 0, refine: 0, tower: 0, claimed: {}, wbTries: 3 };
+      state.daily = { date: tk, kills: 0, boss: 0, refine: 0, tower: 0, claimed: {}, wbTries: 3, arenaTries: 5 };
     }
     if (!state.daily.claimed) state.daily.claimed = {};
     if (typeof state.daily.wbTries !== 'number') state.daily.wbTries = 3;
+    if (typeof state.daily.arenaTries !== 'number') state.daily.arenaTries = 5;
     if (!Array.isArray(state.titles)) state.titles = [];
     if (typeof state.activeTitle !== 'string') state.activeTitle = '';
     if (typeof state.wbBestDmg !== 'number') state.wbBestDmg = 0;
+    if (typeof state.arenaPts !== 'number') state.arenaPts = 1000;
+    if (typeof state.arenaWins !== 'number') state.arenaWins = 0;
+    if (typeof state.arenaLosses !== 'number') state.arenaLosses = 0;
   }
   function unlockTitle(t) {
     ensureDaily();
@@ -1608,7 +1612,295 @@
     { id: 'refine', label: '今日精煉或擴洞 1 次', target: 1,   rewardTxt: '鋁礦×2 + 25,000z', grant: () => { state.elunium = (state.elunium || 0) + 2; state.gold = (state.gold || 0) + 25000; } },
     { id: 'tower',  label: '今日試煉塔突破 1 層', target: 1,   rewardTxt: '5xBase藥水 ×1', grant: () => { if (!state.itemInv) state.itemInv = {}; state.itemInv.exp5Base = (state.itemInv.exp5Base || 0) + 1; } }
   ];
-  let _wbActive = false, _wbTimer = 0, _wbDmg = 0;
+  let _wbActive = false, _wbTimer = 0, _wbDmg = 0, _wbPrevMapIdx = 0;
+  let _arenaActive = false, _arenaPrevMapIdx = 0, _arenaOpp = null;
+  let _arenaLastLog = null;
+  const TITLE_BONUSES = {
+    '屠龍者':     { atkPct: 12, hpPct: 8,  critMult: 0.15, label: 'ATK +12%｜HP +8%｜暴傷 +15%' },
+    'Boss 獵人':  { atkPct: 10, crit: 6,   defFlat: 12,    label: 'ATK +10%｜暴率 +6%｜DEF +12' },
+    '歐皇 4 洞':  { allStat: 8, aspd: 10,  crit: 5,        label: '全能力 +8｜攻速 +10%｜暴率 +5%' },
+    '墮天征服者': { atkPct: 18, hpPct: 15, defFlat: 18, critMult: 0.25, label: 'ATK +18%｜HP +15%｜DEF +18｜暴傷 +25%' },
+    '競技霸主':   { atkPct: 15, hpPct: 12, aspd: 12, crit: 8, critMult: 0.20, label: 'ATK +15%｜HP +12%｜攻速 +12%｜暴率 +8%｜暴傷 +20%' }
+  };
+  function getActiveTitleBonus() {
+    const t = (state && state.activeTitle) ? state.activeTitle : '';
+    return TITLE_BONUSES[t] || { atkPct: 0, hpPct: 0, defFlat: 0, allStat: 0, aspd: 0, crit: 0, critMult: 0, label: '無加成' };
+  }
+  function getArenaTier(pts) {
+    if (pts >= 1900) return { name: '星穹王者', color: '#f472b6' };
+    if (pts >= 1600) return { name: '鉑金', color: '#67e8f9' };
+    if (pts >= 1400) return { name: '黃金', color: '#fbbf24' };
+    if (pts >= 1200) return { name: '白銀', color: '#cbd5e1' };
+    return { name: '青銅', color: '#d97706' };
+  }
+  function getArenaOpponents() {
+    const my = getStats();
+    const others = (typeof sbRankRows !== 'undefined' && Array.isArray(sbRankRows))
+      ? sbRankRows.filter(p => p && p.id !== state.playerId && (p.atk || 0) > 0)
+      : [];
+    const picks = [];
+    if (others.length > 0) {
+      const sorted = [...others].sort((a, b) => Math.abs((a.atk || 0) - my.atk) - Math.abs((b.atk || 0) - my.atk));
+      const pool = sorted.slice(0, Math.min(10, sorted.length));
+      for (let i = 0; i < 3 && pool.length > 0; i++) {
+        const idx = Math.floor(Math.random() * pool.length);
+        const p = pool.splice(idx, 1)[0];
+        const sj = p.save_json || {};
+        picks.push({
+          id: p.id,
+          name: p.nickname || '神秘旅人',
+          job: p.job || 'sword',
+          adv_job: p.adv_job || null,
+          reborn: !!sj.reborn,
+          lastSeen: p.last_seen || null,
+          lv: p.lv || 1,
+          atk: Math.max(1, p.atk || 1),
+          maxHp: Math.max(260, Math.floor((sj.maxHp || (260 + (p.lv || 1) * 52)))),
+          def: Math.max(1, Math.floor(sj.def || (p.lv || 1) * 0.6)),
+          aspdMult: Math.min(3.8, Math.max(0.85, sj.aspdMult || ((JOBS[p.job || 'sword'] || JOBS.sword).atkSpeed * (1 + ((sj.stats && sj.stats.agi) || Math.floor((p.lv || 1) * 0.8)) * 0.02)))),
+          critRate: Math.min(0.8, Math.max(0.12, sj.critRate || 0.16)),
+          critMult: Math.max(1.6, sj.critMult || 1.72),
+          isPlayer: true
+        });
+      }
+    }
+    return picks;
+  }
+  function finishArenaDuel(win) {
+    if (!_arenaActive) return;
+    const opp = _arenaOpp || { name: '對手' };
+    _arenaActive = false; _arenaOpp = null;
+    let zRew = 0;
+    if (win) {
+      state.arenaWins = (state.arenaWins || 0) + 1;
+      state.arenaPts = (state.arenaPts || 0) + 25;
+      zRew = 25000 + Math.floor(Math.random() * 35000);
+      state.gold = (state.gold || 0) + zRew;
+      state.phracon = (state.phracon || 0) + 1;
+      if (state.arenaWins >= 10) unlockTitle('競技霸主');
+      sfx.levelup();
+      showToast(`🏆 競技場勝利！擊敗 ${opp.name}｜+25分、${fmt(zRew)}z、金屬×1`);
+    } else {
+      state.arenaLosses = (state.arenaLosses || 0) + 1;
+      state.arenaPts = Math.max(800, (state.arenaPts || 0) - 10);
+      state.gold = (state.gold || 0) + 8000;
+      sfx.enhance(false);
+      showToast(`💀 競技場落敗（vs ${opp.name}）-10分｜獲得安慰獎 8,000z`);
+    }
+    _arenaLastLog = { win, oppName: opp.name, rounds: 0, myDealt: 0, opDealt: 0, remainHp: Math.max(0, Math.floor(hero.hp)) };
+    enemies = []; projectiles = []; activeBoss = null; hero.targetId = null;
+    hero.hp = hero.maxHp; hero.sp = hero.maxSp;
+    state.mapIdx = (MAPS[_arenaPrevMapIdx]) ? _arenaPrevMapIdx : 0;
+    hero.x = W * 0.5; hero.y = H * 0.58; hero.tx = null; hero.ty = null;
+    window._arenaOpps = getArenaOpponents();
+    saveState(true); updateHud();
+  }
+
+  function startArenaDuel(opp) {
+    if (_arenaActive || _wbActive) { showToast('目前已在對戰中！'); return; }
+    if ((state.daily.arenaTries || 0) <= 0) { showToast('今日競技場次數已用完！可用 💎1 購買次數'); return; }
+    state.daily.arenaTries -= 1;
+    _arenaPrevMapIdx = state.mapIdx;
+    const arMapIdx = MAPS.findIndex(m => m.id === 'abyss');
+    if (arMapIdx >= 0) state.mapIdx = arMapIdx;
+    _arenaActive = true;
+    _arenaOpp = opp;
+    enemies = []; projectiles = []; effects = []; activeBoss = null;
+    hero.x = Math.max(70, W * 0.28); hero.y = H * 0.58;
+    hero.tx = null; hero.ty = null;
+    hero.hp = hero.maxHp; hero.sp = hero.maxSp;
+    hero.atkCd = 0;
+
+    const opJob = JOBS[opp.job] || JOBS.sword;
+    const opEntity = {
+      id: Math.random(),
+      kind: opJob.sprite,
+      spriteKey: opJob.sprite,
+      name: opp.name,
+      mobLv: opp.lv || 1,
+      elem: '無',
+      job: opp.job || 'sword',
+      isBoss: true,
+      isArenaPlayer: true,
+      aggroed: true,
+      x: Math.min(W - 76, W * 0.72), y: H * 0.58,
+      vx: 0, vy: 0, r: 28,
+      hp: opp.maxHp, maxHp: opp.maxHp,
+      atkMin: Math.max(1, Math.floor(opp.atk * 0.9)),
+      atkMax: Math.max(1, Math.floor(opp.atk * 1.1)),
+      atk: Math.max(1, opp.atk),
+      def: Math.max(1, opp.def || 1),
+      mdef: Math.max(1, Math.floor((opp.lv || 1) * 0.4)),
+      aspdMult: Math.min(3.8, Math.max(0.85, opp.aspdMult || 1.1)),
+      critRate: Math.min(0.8, Math.max(0.12, opp.critRate || 0.16)),
+      critMult: Math.max(1.6, opp.critMult || 1.72),
+      range: opJob.id === 'sword' ? 68 : opJob.id === 'mage' ? 195 : 210,
+      baseExp: 0, jobExp: 0,
+      speed: opJob.id === 'sword' ? 112 : 90,
+      atkCd: 0.4, hitFlash: 0, stun: 0, facing: -1, bob: 0,
+      walkPhase: 0, tilt: 0, squash: 0, windup: 0, lungeX: 0, lungeY: 0
+    };
+    enemies.push(opEntity);
+    activeBoss = opEntity;
+    hero.targetId = opEntity.id;
+    showToast(`⚔️ 已傳送至星境競技場！開始對決 ${opp.name}！`);
+    sfx.boss();
+    closeDrawer(); saveState(true); updateHud();
+  }
+
+  function runArenaBattle(opp) {
+    const my = getStats();
+    let myHp = my.maxHp, opHp = opp.maxHp;
+    let myDealt = 0, opDealt = 0, rounds = 0;
+    const events = [];
+    const mySpd = Math.max(0.8, my.aspdMult || 1);
+    while (myHp > 0 && opHp > 0 && rounds < 40) {
+      rounds += 1;
+      const isCrit = Math.random() < (my.critRate || 0.15);
+      const myHit = Math.max(1, Math.floor((my.atk * (0.9 + Math.random() * 0.2) * (isCrit ? (my.critMult || 1.7) : 1) - opp.def * 0.35) * (0.85 + Math.min(0.6, mySpd * 0.18))));
+      opHp = Math.max(0, opHp - myHit); myDealt += myHit;
+      events.push({ round: rounds, side: 'me', dmg: myHit, crit: isCrit, myHp, opHp });
+      if (opHp <= 0) break;
+      const opCrit = Math.random() < 0.15;
+      const opHit = Math.max(1, Math.floor(opp.atk * (0.9 + Math.random() * 0.2) * (opCrit ? 1.6 : 1) - my.def * 0.35));
+      myHp = Math.max(0, myHp - opHit); opDealt += opHit;
+      events.push({ round: rounds, side: 'op', dmg: opHit, crit: opCrit, myHp, opHp });
+    }
+    const win = opHp <= 0 || myHp >= opHp;
+    return {
+      win, rounds, myDealt, opDealt,
+      remainHp: Math.max(0, Math.floor(myHp)),
+      myMaxHp: my.maxHp, opMaxHp: opp.maxHp,
+      oppName: opp.name, oppJob: opp.job, isPlayer: opp.isPlayer,
+      events
+    };
+  }
+
+  function openArenaBattleModal(opp, res, onDone) {
+    const old = document.getElementById('arenaBattleOverlay');
+    if (old) old.remove();
+    const myJob = JOBS[state.job] || JOBS.sword;
+    const opJob = JOBS[opp.job] || JOBS.sword;
+    const myImgSrc = (IMGS[myJob.sprite] && IMGS[myJob.sprite].src) || '';
+    const opImgSrc = (IMGS[opJob.sprite] && IMGS[opJob.sprite].src) || '';
+    const myName = (state.nickname && state.nickname.trim()) ? state.nickname.trim() : '你';
+
+    const ov = document.createElement('div');
+    ov.id = 'arenaBattleOverlay';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(5,8,20,0.88);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:12px;';
+    ov.innerHTML = `
+      <style>
+        @keyframes abLungeRight { 0%{transform:translateX(0) scaleX(1);} 45%{transform:translateX(44px) scaleX(1.06);} 100%{transform:translateX(0) scaleX(1);} }
+        @keyframes abLungeLeft  { 0%{transform:translateX(0) scaleX(-1);} 45%{transform:translateX(-44px) scaleX(-1.06);} 100%{transform:translateX(0) scaleX(-1);} }
+        @keyframes abShake      { 0%,100%{filter:brightness(1);} 25%{filter:brightness(2.2) drop-shadow(0 0 12px #fb7185);} 60%{filter:brightness(1.4);} }
+        @keyframes abFloat      { 0%{opacity:1;transform:translate(-50%,0) scale(1.1);} 100%{opacity:0;transform:translate(-50%,-44px) scale(0.95);} }
+      </style>
+      <div style="width:min(440px,100%);background:linear-gradient(180deg,#111834,#0b1024);border:1px solid rgba(167,139,250,0.55);border-radius:16px;padding:14px;box-shadow:0 20px 50px rgba(0,0,0,0.75);color:#f8fafc;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <div style="font-weight:900;font-size:14px;color:#fde68a;">⚔️ 星境競技場對決</div>
+          <div id="abRound" style="font-size:12px;color:#c4b5fd;font-weight:800;">準備中...</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+          <div>
+            <div style="font-size:11px;font-weight:800;display:flex;justify-content:space-between;margin-bottom:3px;"><span style="color:#67e8f9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${myName}</span><span id="abMyHpTxt">${fmt(res.myMaxHp)}</span></div>
+            <div style="height:8px;background:rgba(255,255,255,0.12);border-radius:99px;overflow:hidden;"><div id="abMyBar" style="height:100%;width:100%;background:linear-gradient(90deg,#22c55e,#4ade80);transition:width 0.22s ease;"></div></div>
+          </div>
+          <div>
+            <div style="font-size:11px;font-weight:800;display:flex;justify-content:space-between;margin-bottom:3px;"><span id="abOpHpTxt">${fmt(res.opMaxHp)}</span><span style="color:#fda4af;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${opp.name}</span></div>
+            <div style="height:8px;background:rgba(255,255,255,0.12);border-radius:99px;overflow:hidden;"><div id="abOpBar" style="height:100%;width:100%;background:linear-gradient(90deg,#f43f5e,#fb7185);margin-left:auto;transition:width 0.22s ease;"></div></div>
+          </div>
+        </div>
+        <div id="abStage" style="position:relative;height:150px;border-radius:12px;background:radial-gradient(ellipse at 50% 78%,rgba(139,92,246,0.34),rgba(15,23,42,0.92) 72%);border:1px solid rgba(148,163,184,0.28);overflow:hidden;display:flex;align-items:flex-end;justify-content:space-between;padding:0 36px 20px;">
+          <div style="position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:78%;height:20px;border-radius:50%;border:2px solid rgba(196,181,253,0.35);background:rgba(139,92,246,0.12);"></div>
+          <div style="position:relative;z-index:2;text-align:center;">
+            <img id="abMySp" src="${myImgSrc}" style="height:86px;width:auto;object-fit:contain;image-rendering:auto;transform:scaleX(1);filter:drop-shadow(0 6px 8px rgba(0,0,0,0.65));">
+          </div>
+          <div style="position:absolute;left:50%;top:16px;transform:translateX(-50%);font-size:12px;font-weight:900;color:rgba(253,230,138,0.85);">VS</div>
+          <div style="position:relative;z-index:2;text-align:center;">
+            <img id="abOpSp" src="${opImgSrc}" style="height:86px;width:auto;object-fit:contain;image-rendering:auto;transform:scaleX(-1);filter:drop-shadow(0 6px 8px rgba(0,0,0,0.65));">
+          </div>
+        </div>
+        <div id="abLog" style="margin-top:9px;min-height:42px;max-height:66px;overflow-y:auto;font-size:11.5px;line-height:1.45;background:rgba(15,23,42,0.7);border:1px solid rgba(148,163,184,0.2);border-radius:10px;padding:7px 9px;color:#e2e8f0;"></div>
+        <div id="abFooter" style="display:flex;gap:8px;margin-top:10px;">
+          <button id="abSkipBtn" class="action-btn" style="flex:1;">⏭️ 跳過動畫</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(ov);
+
+    const roundEl = ov.querySelector('#abRound');
+    const myBar = ov.querySelector('#abMyBar');
+    const opBar = ov.querySelector('#abOpBar');
+    const myHpTxt = ov.querySelector('#abMyHpTxt');
+    const opHpTxt = ov.querySelector('#abOpHpTxt');
+    const mySp = ov.querySelector('#abMySp');
+    const opSp = ov.querySelector('#abOpSp');
+    const stage = ov.querySelector('#abStage');
+    const logEl = ov.querySelector('#abLog');
+    const footer = ov.querySelector('#abFooter');
+
+    let timer = null, idx = 0, finished = false;
+    function spawnDmg(side, dmg, crit) {
+      const d = document.createElement('div');
+      d.textContent = (crit ? '暴擊 ' : '') + '-' + fmt(dmg);
+      d.style.cssText = `position:absolute;top:24px;left:${side === 'me' ? '74%' : '26%'};font-size:${crit ? '18px' : '14px'};font-weight:900;color:${crit ? '#fde047' : side === 'me' ? '#67e8f9' : '#fb7185'};text-shadow:0 2px 6px rgba(0,0,0,0.95);pointer-events:none;z-index:5;animation:abFloat 0.65s ease-out forwards;`;
+      stage.appendChild(d);
+      setTimeout(() => d.remove(), 680);
+    }
+    function finishBattle() {
+      if (finished) return;
+      finished = true;
+      if (timer) { clearInterval(timer); timer = null; }
+      const last = res.events[res.events.length - 1];
+      const finalMy = last ? last.myHp : res.myMaxHp;
+      const finalOp = last ? last.opHp : res.opMaxHp;
+      myBar.style.width = `${Math.max(0, Math.min(100, (finalMy / res.myMaxHp) * 100))}%`;
+      opBar.style.width = `${Math.max(0, Math.min(100, (finalOp / res.opMaxHp) * 100))}%`;
+      myHpTxt.textContent = fmt(finalMy);
+      opHpTxt.textContent = fmt(finalOp);
+      roundEl.textContent = `共 ${res.rounds} 回合`;
+      const banner = document.createElement('div');
+      banner.style.cssText = `margin-top:6px;padding:7px;border-radius:8px;text-align:center;font-weight:900;font-size:13px;background:${res.win ? 'rgba(34,197,94,0.2)' : 'rgba(244,63,94,0.2)'};border:1px solid ${res.win ? '#4ade80' : '#fb7185'};color:${res.win ? '#86efac' : '#fda4af'};`;
+      banner.textContent = res.win ? `🏆 勝利！造成 ${fmt(res.myDealt)}｜+25分、星幣、金屬×1` : `💀 落敗！造成 ${fmt(res.myDealt)}｜-10分、安慰獎 8,000z`;
+      logEl.prepend(banner);
+      footer.innerHTML = `<button id="abCloseBtn" class="action-btn" style="flex:1;">返回競技場</button>`;
+      footer.querySelector('#abCloseBtn').addEventListener('click', () => {
+        sfx.unlock(); ov.remove();
+        if (typeof onDone === 'function') onDone();
+      });
+      if (res.win) sfx.levelup(); else sfx.enhance(false);
+    }
+
+    ov.querySelector('#abSkipBtn').addEventListener('click', () => { sfx.unlock(); finishBattle(); });
+
+    function stepEvent() {
+      if (finished) return;
+      if (idx >= res.events.length) { finishBattle(); return; }
+      const ev = res.events[idx++];
+      roundEl.textContent = `第 ${ev.round} 回合`;
+      myBar.style.width = `${Math.max(0, Math.min(100, (ev.myHp / res.myMaxHp) * 100))}%`;
+      opBar.style.width = `${Math.max(0, Math.min(100, (ev.opHp / res.opMaxHp) * 100))}%`;
+      myHpTxt.textContent = fmt(ev.myHp);
+      opHpTxt.textContent = fmt(ev.opHp);
+      if (ev.side === 'me') {
+        mySp.style.animation = 'none'; void mySp.offsetWidth; mySp.style.animation = 'abLungeRight 0.34s ease';
+        opSp.style.animation = 'none'; void opSp.offsetWidth; opSp.style.animation = 'abShake 0.28s ease';
+        spawnDmg('me', ev.dmg, ev.crit);
+        logEl.innerHTML = `<span style="color:#67e8f9;">[R${ev.round}] 你</span> ${ev.crit ? '<b style="color:#fde047;">暴擊</b>' : '攻擊'} 造成 <b>${fmt(ev.dmg)}</b> 傷害`;
+      } else {
+        opSp.style.animation = 'none'; void opSp.offsetWidth; opSp.style.animation = 'abLungeLeft 0.34s ease';
+        mySp.style.animation = 'none'; void mySp.offsetWidth; mySp.style.animation = 'abShake 0.28s ease';
+        spawnDmg('op', ev.dmg, ev.crit);
+        logEl.innerHTML = `<span style="color:#fda4af;">[R${ev.round}] ${opp.name}</span> ${ev.crit ? '<b style="color:#fde047;">暴擊</b>' : '攻擊'} 造成 <b>${fmt(ev.dmg)}</b> 傷害`;
+      }
+      if (idx >= res.events.length) {
+        if (timer) { clearInterval(timer); timer = null; }
+        setTimeout(finishBattle, 420);
+      }
+    }
+    stepEvent();
+    if (!finished) timer = setInterval(stepEvent, 420);
+  }
 
   // Unique crisp vector SVG icon definition for every single equipment item in RO_EQUIP_DB
   // Format: [shape, primary, accent, auraOrNull]
@@ -2390,7 +2682,7 @@
   function getStats() {
     const _now = performance.now ? performance.now() : Date.now();
     const _potActive = (typeof hero !== 'undefined' && hero && hero.aspdPotTimer > 0) ? (hero.aspdPotMult || 1) : 0;
-    const _key = `${state.lv}|${state.jobLv}|${state.job}|${state.advJob ? 1 : 0}|${state.reborn ? 1 : 0}|${_potActive}`;
+    const _key = `${state.lv}|${state.jobLv}|${state.job}|${state.advJob ? 1 : 0}|${state.reborn ? 1 : 0}|${_potActive}|${state.activeTitle || ''}`;
     if (_statsCache && _statsCacheKey === _key && (_now - _statsCacheTs) < 120) {
       return _statsCache;
     }
@@ -2451,8 +2743,9 @@
     });
 
     const cx = getCodexBonus();
+    const _tb = getActiveTitleBonus();
     const skAllStat = state.job === 'archer' ? (sk.trueSight || 0) : 0;
-    const allB = cx.allStat + skAllStat;
+    const allB = cx.allStat + skAllStat + (_tb.allStat || 0);
     const owlsDex = state.job === 'archer' ? (sk.owlsEye || 0) : 0;
     const concMult = hero && hero.concTimer > 0 ? (1 + 0.03 * (sk.concentration || 1)) : 1.0;
 
@@ -2490,9 +2783,9 @@
     const physRaw = Math.floor(10 + state.lv * 4.5 + statusPhysAtk + masteryAtk + rawGearAtk * 0.55 * gearAtkMult);
     const rebornAtkMult = state.reborn ? 1.12 : 1.0;
     const advAtkMult = (state.advJob ? (isMage ? 1.25 : 1.20) : 1.0) * rebornAtkMult * cx.atkMult * ampMult;
-    const atk = Math.floor(((isMage ? matkRaw : physRaw) + cAtk) * advAtkMult * (1 + afAtkPct / 100) * setAtkMult);
+    const atk = Math.floor(((isMage ? matkRaw : physRaw) + cAtk) * advAtkMult * (1 + (afAtkPct + (_tb.atkPct || 0)) / 100) * setAtkMult);
 
-    const maxHp = Math.floor((220 + state.lv * 48 + gearHp) * (isMelee ? 1.18 : 1.0) * (1 + st.vit * 0.01) * (state.reborn ? 1.25 : 1.0) * cx.hpMult * (1 + afHpPct / 100) * setHpMult) + cHp;
+    const maxHp = Math.floor((220 + state.lv * 48 + gearHp) * (isMelee ? 1.18 : 1.0) * (1 + st.vit * 0.01) * (state.reborn ? 1.25 : 1.0) * cx.hpMult * (1 + (afHpPct + (_tb.hpPct || 0)) / 100) * setHpMult) + cHp;
     const maxSp = Math.floor((50 + state.lv * 10 + (isMage ? 30 : 0)) * (1 + st.int * 0.01) * (state.reborn ? 1.25 : 1.0) * (1 + (state.job === 'mage' ? (sk.soulDrain || 0) * 0.04 : 0)));
     const spRecBonus = state.job === 'mage' ? (sk.spRec || 0) * 1.1 : 0;
     const hpRecBonus = state.job === 'sword' ? (sk.hpRec || 0) * 0.05 : 0;
@@ -2503,7 +2796,7 @@
     const hit = state.lv + st.dex + lukBonus + vultBonus + cHit + (state.job === 'sword' && hasWeapon ? (sk.spearMastery || 0) * 2 : 0) + (state.job === 'archer' ? (sk.arrowRepel || 0) * 2 : 0);
     const flee = state.lv + st.agi + Math.floor(st.luk / 5) + cFlee + (state.job === 'archer' ? (sk.windWalk || 0) * 3 : 0);
     const perfectDodge = 1 + Math.floor(st.luk / 10) + cPd;
-    const def = Math.floor(st.agi / 5) + st.vit + gearDef + cDef + afDef + setDef;
+    const def = Math.floor(st.agi / 5) + st.vit + gearDef + cDef + afDef + setDef + (_tb.defFlat || 0);
     const mdef = st.int;
     const maxWeight = 2000 + st.str * 30 + ((state.job === 'sword' && (sk.riding || 0) > 0) ? 1000 : 0);
     const moveSpeedMult = ((state.job === 'sword' && (sk.riding || 0) > 0) ? 1.30 : 1.0) * (1 + (state.job === 'archer' ? (sk.windWalk || 0) * 0.02 : 0));
@@ -2511,15 +2804,15 @@
     const castRed = Math.min(0.95, (st.dex + st.int * 0.5) / 150);
     const potSpd = hero && hero.aspdPotTimer > 0 ? (hero.aspdPotMult || 1.0) : 1.0;
     // Uncapped Pre-Renewal style ASPD scaling (ceiling raised 2.4 -> 3.8, AGI slope 0.015 -> 0.022)
-    const aspdMult = Math.min(3.8, job.atkSpeed * (1 + st.agi * 0.022 + st.dex * 0.004 + afAspd / 100 + (state.job === 'sword' ? (sk.cavalierMastery || 0) * 0.02 : 0)) * potSpd);
+    const aspdMult = Math.min(3.8, job.atkSpeed * (1 + st.agi * 0.022 + st.dex * 0.004 + (afAspd + (_tb.aspd || 0)) / 100 + (state.job === 'sword' ? (sk.cavalierMastery || 0) * 0.02 : 0)) * potSpd);
     const skCrit = (state.job === 'sword' ? (sk.counterAtk || 0) * 2 : 0) + (state.job === 'archer' ? (sk.arrowRepel || 0) * 2 : 0);
-    const critRate = Math.min(0.80, (12 + st.luk * 0.3 + cCrit + skCrit + afCrit + setCrit + job.critBonus * 100) / 100);
-    const critMult = 1.72 + setCritMult + (c.lv || 1) * 0.06 + (state.job === 'sword' ? (sk.auraBlade || 0) * 0.03 : 0) + (state.job === 'archer' ? (sk.trueSight || 0) * 0.03 : 0);
+    const critRate = Math.min(0.80, (12 + st.luk * 0.3 + cCrit + skCrit + afCrit + setCrit + (_tb.crit || 0) + job.critBonus * 100) / 100);
+    const critMult = 1.72 + setCritMult + (_tb.critMult || 0) + (c.lv || 1) * 0.06 + (state.job === 'sword' ? (sk.auraBlade || 0) * 0.03 : 0) + (state.job === 'archer' ? (sk.trueSight || 0) * 0.03 : 0);
 
     const _res = {
       atk, physAtk: Math.floor(physRaw), matk: Math.floor(matkRaw),
       maxHp, maxSp, spRegen, potionMult, hit, flee, perfectDodge,
-      def, mdef, maxWeight, castRed, aspdMult, critRate, critMult, jb, moveSpeedMult, rangeBonus, cHpRegen, cUndeadRes, cShadowArmor, cHolyArmor, cSpLeech, cMeteorProc, totalCards: allCardNames.length, mythicCount
+      def, mdef, maxWeight, castRed, aspdMult, critRate, critMult, jb, moveSpeedMult, rangeBonus, cHpRegen, cUndeadRes, cShadowArmor, cHolyArmor, cSpLeech, cMeteorProc, totalCards: allCardNames.length, mythicCount, titleBonus: _tb
     };
     _statsCache = _res; _statsCacheTs = _now; _statsCacheKey = _key;
     return _res;
@@ -2689,7 +2982,7 @@
     }
     sfx.hit(isCrit);
     if (_wbActive && e.isWorldBoss) _wbDmg += dmg;
-    if (e.hp <= 0) { if (e.isWorldBoss) { e.hp = e.maxHp; } else { if (hero.targetId === e.id) hero.targetId = null; onEnemyKilled(e); } }
+    if (e.hp <= 0) { if (e.isWorldBoss) { e.hp = e.maxHp; } else if (e.isArenaPlayer) { finishArenaDuel(true); return; } else { if (hero.targetId === e.id) hero.targetId = null; onEnemyKilled(e); } }
   }
 
   // Progressive 3-month leveling pace curve (keeps Lv.1-20 snappy, stretches endgame to ~3 months)
@@ -3128,10 +3421,12 @@
 
     spawnTimer -= dt;
     const maxMobs = activeBoss ? 5 : 8;
-    if (state.autoBoss && !curMap.isTower && !curMap.isSafe && !activeBoss && state.stageKills >= state.stageGoal && gameStarted) {
+    if (!_wbActive && !_arenaActive && state.autoBoss && !curMap.isTower && !curMap.isSafe && !activeBoss && state.stageKills >= state.stageGoal && gameStarted) {
       spawnEnemy(true); updateHud();
     }
-    if (curMap.isSafe) { hero.hp = Math.min(hero.maxHp, hero.hp + hero.maxHp * 0.25 * dt); hero.sp = Math.min(hero.maxSp, hero.sp + hero.maxSp * 0.35 * dt); enemies = []; }
+    if (_wbActive) { hero.hp = hero.maxHp; hero.sp = hero.maxSp; }
+    else if (_arenaActive) { /* 1v1 real-time player duel: pause mob spawns */ }
+    else if (curMap.isSafe) { hero.hp = Math.min(hero.maxHp, hero.hp + hero.maxHp * 0.25 * dt); hero.sp = Math.min(hero.maxSp, hero.sp + hero.maxSp * 0.35 * dt); enemies = []; }
     else if (curMap.isTower) {
       if (_towerNextTimer > 0) {
         _towerNextTimer = Math.max(0, _towerNextTimer - dt);
@@ -3404,6 +3699,45 @@
       e.tilt *= Math.pow(0.01, dt);
       e.squash *= Math.pow(0.008, dt);
       e.lungeX *= Math.pow(0.004, dt); e.lungeY *= Math.pow(0.004, dt);
+      if (e.isWorldBoss) { e.vx = 0; e.vy = 0; e.atkCd = 99; e.windup = 0; e.facing = (hero.x >= e.x ? 1 : -1); e.walkPhase = (e.walkPhase || 0) + dt * 2.4; continue; }
+      if (e.isArenaPlayer) {
+        const dxP = hero.x - e.x, dyP = hero.y - e.y;
+        const dP = Math.hypot(dxP, dyP) || 1;
+        e.facing = dxP >= 0 ? 1 : -1;
+        const pRange = e.range || 72;
+        if (dP > pRange) {
+          e.x += (dxP / dP) * (e.speed || 98) * dt;
+          e.y += (dyP / dP) * (e.speed || 98) * dt;
+          e.walkPhase = (e.walkPhase || 0) + dt * 9.0;
+          e.windup = 0;
+        } else {
+          e.atkCd -= dt;
+          if (e.atkCd <= 0) {
+            e.atkCd = Math.max(0.28, 0.92 / Math.max(0.85, e.aspdMult || 1.1));
+            const opCrit = Math.random() < (e.critRate || 0.16);
+            const rawAtk = e.atk * (0.9 + Math.random() * 0.2) * (opCrit ? (e.critMult || 1.72) : 1);
+            const endRed = hero.endureTimer > 0 ? 0.72 : 1.0;
+            const dmgToHero = Math.max(1, Math.floor((rawAtk - stats.def * 0.7) * endRed));
+            e.lungeX = (e.job === 'sword' ? (dxP / dP) * 16 : -(dxP / dP) * 6);
+            e.lungeY = (e.job === 'sword' ? (dyP / dP) * 8 : 0);
+            if (e.job === 'sword') {
+              effects.push({ type: 'miniSlash', x: hero.x, y: hero.y, life: 0, maxLife: 0.26, r: 40, ang: Math.atan2(dyP, dxP) });
+            } else {
+              effects.push({ type: 'miniSlash', x: hero.x, y: hero.y, life: 0, maxLife: 0.22, r: 28, ang: Math.atan2(dyP, dxP) });
+            }
+            sfx.hit(opCrit);
+            hero.hp -= dmgToHero; hero.hitFlash = 0.14;
+            addFloater(hero.x, hero.y - 34, (opCrit ? '暴擊 ' : '') + dmgToHero, opCrit, opCrit ? '#fde047' : '#ff8e96');
+            if (hero.hp <= 0) {
+              finishArenaDuel(false);
+              break;
+            }
+          }
+        }
+        e.x = Math.max(30, Math.min(W - 62, e.x));
+        e.y = Math.max(120, Math.min(H - 58, e.y));
+        continue;
+      }
       if (e.stun > 0) { e.stun -= dt; continue; }
       e.x += e.vx * dt; e.y += e.vy * dt;
       e.vx *= Math.pow(0.015, dt); e.vy *= Math.pow(0.015, dt);
@@ -3516,8 +3850,9 @@
       _wbTimer -= rawDt;
       if (_wbTimer <= 0) {
         _wbActive = false; _wbTimer = 0;
-        enemies = enemies.filter(x => !x.isWorldBoss);
+        enemies = [];
         activeBoss = null; hero.targetId = null;
+        if (MAPS[_wbPrevMapIdx]) state.mapIdx = _wbPrevMapIdx;
         const dmgDone = Math.floor(_wbDmg);
         const isNew = dmgDone > (state.wbBestDmg || 0);
         if (isNew) state.wbBestDmg = dmgDone;
@@ -3741,7 +4076,7 @@
   }
 
   function drawEnemy(e, t) {
-    const h = e.isBoss ? 78 : (e.kind === 'slime' ? 38 : e.kind === 'hedgehog' ? 40 : 48);
+    const h = e.isArenaPlayer ? 60 : (e.isBoss ? 78 : (e.kind === 'slime' ? 38 : e.kind === 'hedgehog' ? 40 : 48));
     const hop = Math.abs(Math.sin(e.walkPhase));
     const amp = e.kind === 'slime' ? 4.2 : e.kind === 'monkey' ? 3.8 : e.kind === 'dog' ? 2.8 : e.kind === 'mummy' ? 1.8 : 2.5;
     const lift = hop * (e.isBoss ? amp * 0.7 : amp);
@@ -3762,7 +4097,11 @@
     }
     drawShadow(ex, ey - 2, (e.isBoss ? 30 : 18) - hop * 1.8, (e.isBoss ? 10.5 : 6.5) - hop * 0.7);
 
-    if (e.isBoss) {
+    if (e.isArenaPlayer) {
+      const pulse = 1 + Math.sin(t * 6) * 0.06;
+      ctx.strokeStyle = 'rgba(167, 139, 250, 0.85)'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.ellipse(ex, ey, 28 * pulse, 10 * pulse, 0, 0, Math.PI * 2); ctx.stroke();
+    } else if (e.isBoss) {
       const pulse = 1 + Math.sin(t * 6) * 0.08;
       ctx.strokeStyle = 'rgba(255, 92, 114, 0.72)'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.ellipse(ex, ey, 40 * pulse, 15 * pulse, 0, 0, Math.PI * 2); ctx.stroke();
@@ -3774,10 +4113,20 @@
       ctx.restore();
     }
 
-    const spImg = IMGS['s_' + e.kind] || IMGS['s_mummy'];
+    const spImg = e.isArenaPlayer ? (IMGS[e.spriteKey] || IMGS['s_sword']) : (IMGS['s_' + e.kind] || IMGS['s_mummy']);
     drawSprite(spImg, ex, ey + 3 - lift, h, e.facing, e.hitFlash, sx, sy, waddle + e.tilt - e.facing * e.windup * 0.12, 1);
 
-    if (!e.isBoss && e.hp < e.maxHp) {
+    if (e.isArenaPlayer) {
+      const bw = 54;
+      ctx.fillStyle = 'rgba(0,0,0,0.7)';
+      ctx.fillRect(ex - bw / 2, ey - h - 10, bw, 5.5);
+      ctx.fillStyle = '#fb7185';
+      ctx.fillRect(ex - bw / 2, ey - h - 10, bw * Math.max(0, e.hp / e.maxHp), 5.5);
+      ctx.font = '800 10px sans-serif'; ctx.textAlign = 'center';
+      ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.lineWidth = 3;
+      const nTag = `${e.name} Lv.${e.mobLv || 1}`;
+      ctx.strokeText(nTag, ex, ey - h - 14); ctx.fillStyle = '#fda4af'; ctx.fillText(nTag, ex, ey - h - 14);
+    } else if (!e.isBoss && e.hp < e.maxHp) {
       const bw = 32;
       ctx.fillStyle = 'rgba(0,0,0,0.65)';
       ctx.fillRect(e.x - bw / 2, e.y - h - 7, bw, 4.5);
@@ -4023,10 +4372,18 @@
     if (activeBoss) {
       bossBtn.textContent = '挑戰中'; bossBtn.classList.add('waiting');
       getEl('bossBanner').classList.add('show');
-      getEl('bossNameText').textContent = `👑 ${activeBoss.name}`;
-      const bp = Math.max(0, Math.min(100, (activeBoss.hp / activeBoss.maxHp) * 100));
-      getEl('bossHpText').textContent = `${Math.ceil(bp)}%`;
-      getEl('bossHpFill').style.width = bp + '%';
+      if (activeBoss.isArenaPlayer && _arenaActive) {
+        getEl('bossNameText').textContent = `⚔️ 競技場 vs ${activeBoss.name}`;
+      } else if (activeBoss.isWorldBoss && _wbActive) {
+        getEl('bossNameText').textContent = `🐉 星穹毀滅龍｜總傷 ${fmt(Math.floor(_wbDmg))}`;
+        getEl('bossHpText').textContent = `${Math.ceil(_wbTimer)}s`;
+        getEl('bossHpFill').style.width = Math.max(0, Math.min(100, (_wbTimer / 30) * 100)) + '%';
+      } else {
+        getEl('bossNameText').textContent = `👑 ${activeBoss.name}`;
+        const bp = Math.max(0, Math.min(100, (activeBoss.hp / activeBoss.maxHp) * 100));
+        getEl('bossHpText').textContent = `${Math.ceil(bp)}%`;
+        getEl('bossHpFill').style.width = bp + '%';
+      }
     } else {
       getEl('bossBanner').classList.remove('show');
       if (state.stageKills >= state.stageGoal) {
@@ -5435,13 +5792,94 @@
         });
         body.appendChild(retBtn);
       }
+    } else if (tab === 'arena') {
+      ensureDaily();
+      const tier = getArenaTier(state.arenaPts || 1000);
+      titleEl.textContent = `⚔️ 星境競技場（${tier.name} ${state.arenaPts || 1000} 分）`;
+      const topRow = document.createElement('div');
+      topRow.style.cssText = 'display:flex;gap:6px;margin-bottom:6px;';
+      const backB = document.createElement('button'); backB.className = 'inv-mini-btn'; backB.textContent = '← 返回活動';
+      backB.addEventListener('click', () => { sfx.unlock(); renderDrawer('events'); });
+      const refB = document.createElement('button'); refB.className = 'inv-mini-btn'; refB.textContent = '🔄 換一批對手';
+      refB.addEventListener('click', async () => {
+        sfx.unlock(); window._arenaOpps = null; window._arenaLoading = true;
+        if (openTab === 'arena') renderDrawer('arena');
+        if (typeof sbLoadLeaderboard === 'function') await sbLoadLeaderboard('atk');
+        window._arenaLoading = false;
+        window._arenaOpps = getArenaOpponents();
+        if (openTab === 'arena') renderDrawer('arena');
+      });
+      const buyTryB = document.createElement('button');
+      buyTryB.className = 'inv-mini-btn';
+      buyTryB.style.cssText = 'border-color:rgba(103,232,249,0.75);color:#67e8f9;';
+      buyTryB.textContent = `💎1 +1次`;
+      buyTryB.title = `目前持有鑽石：${fmt(state.diamonds || 0)}`;
+      buyTryB.addEventListener('click', () => {
+        sfx.unlock();
+        if ((state.diamonds || 0) < 1) {
+          showToast(`鑽石不足！需要 1 💎（目前 ${fmt(state.diamonds || 0)}）`);
+          return;
+        }
+        state.diamonds -= 1;
+        state.daily.arenaTries = (state.daily.arenaTries || 0) + 1;
+        sfx.coin();
+        showToast(`💎 花費 1 鑽石，競技場次數 +1（剩餘 ${state.daily.arenaTries} 次）`);
+        saveState(); updateHud(); renderDrawer('arena');
+      });
+      topRow.appendChild(backB); topRow.appendChild(refB); topRow.appendChild(buyTryB);
+      body.appendChild(topRow);
+      const statC = document.createElement('div'); statC.className = 'card';
+      statC.innerHTML = `<div class="card-info"><div class="card-title">段位：<span style="color:${tier.color}">${tier.name}</span>｜積分 <b>${state.arenaPts || 1000}</b></div><div class="card-desc">今日剩餘：<b>${state.daily.arenaTries || 0} / 5</b> 次（持有 💎${fmt(state.diamonds || 0)}）｜總戰績：${state.arenaWins || 0} 勝 ${state.arenaLosses || 0} 敗｜勝利獎勵：+25 分、星幣、金屬×1</div></div>`;
+      body.appendChild(statC);
+      if (_arenaLastLog) {
+        const lg = document.createElement('div'); lg.className = 'card';
+        lg.innerHTML = `<div class="card-info"><div class="card-title" style="color:${_arenaLastLog.win ? '#4ade80' : '#f87171'};">${_arenaLastLog.win ? '🏆 勝利' : '💀 落敗'} vs ${_arenaLastLog.oppName}（${_arenaLastLog.rounds} 回合）</div><div class="card-desc">你造成 <b>${fmt(_arenaLastLog.myDealt)}</b>｜對手造成 <b>${fmt(_arenaLastLog.opDealt)}</b>｜剩餘 HP ${fmt(_arenaLastLog.remainHp)}</div></div>`;
+        body.appendChild(lg);
+      }
+      if (!Array.isArray(window._arenaOpps) || window._arenaOpps.length === 0) {
+        window._arenaOpps = getArenaOpponents();
+      }
+      if (window._arenaOpps.length === 0) {
+        const emptyC = document.createElement('div'); emptyC.className = 'card';
+        emptyC.innerHTML = `<div class="card-info"><div class="card-title">${window._arenaLoading ? '⏳ 正在載入真實玩家對手...' : '👥 目前暫無其他玩家可配對'}</div><div class="card-desc">${window._arenaLoading ? '請稍候，正在從排行榜同步真實玩家資料。' : '競技場僅配對真實玩家（不含 NPC），請確認連線後點擊「🔄 換一批對手」。'}</div></div>`;
+        body.appendChild(emptyC);
+      } else {
+        window._arenaOpps.forEach((opp) => {
+          const c = document.createElement('div'); c.className = 'card';
+          const can = (state.daily.arenaTries || 0) > 0;
+          const jLabel = getJobDisplayName(opp.job, opp.adv_job, !!opp.reborn);
+          const stInfo = opp.lastSeen ? fmtLastSeen(opp.lastSeen) : null;
+          c.innerHTML = `<div class="card-info"><div class="card-title">👤 ${opp.name}${stInfo ? ` <span style="font-size:10px;color:${stInfo.online ? '#4ade80' : '#94a3b8'};">${stInfo.label}</span>` : ''}</div><div class="card-desc">${jLabel} Lv.${opp.lv}｜ATK ${fmt(opp.atk)}｜HP ${fmt(opp.maxHp)}</div></div><button class="action-btn" ${can ? '' : 'disabled'}>挑戰</button>`;
+          c.querySelector('button').addEventListener('click', () => {
+            sfx.unlock();
+            startArenaDuel(opp);
+          });
+          body.appendChild(c);
+        });
+      }
     } else if (tab === 'events') {
       ensureDaily();
-      titleEl.textContent = '🎯 每日懸賞・成就稱號・世界王';
+      titleEl.textContent = '🎯 每日活動・成就稱號・世界王';
       const stD = getStats();
       const sbCard = document.createElement('div'); sbCard.className = 'card';
       sbCard.innerHTML = `<div class="card-info"><div class="card-title">🌌 終焉神裝套裝共鳴（已穿 ${stD.mythicCount || 0}/6 件）</div><div class="card-desc">2件：HP+10%｜4件：暴傷+20% / 暴率+5%｜6件：全攻擊+15% / 防禦+10</div></div>`;
       body.appendChild(sbCard);
+      const arTier = getArenaTier(state.arenaPts || 1000);
+      const arQuick = document.createElement('div'); arQuick.className = 'card';
+      arQuick.innerHTML = `<div class="card-info"><div class="card-title">⚔️ 星境競技場（<span style="color:${arTier.color}">${arTier.name}</span> ${state.arenaPts || 1000} 分）</div><div class="card-desc">今日剩餘：<b>${state.daily.arenaTries || 0} / 5</b> 次｜戰績：${state.arenaWins || 0} 勝 ${state.arenaLosses || 0} 敗（純真實玩家對決）</div></div><button class="action-btn">進入</button>`;
+      arQuick.querySelector('button').addEventListener('click', async () => {
+        sfx.unlock();
+        window._arenaOpps = null;
+        window._arenaLoading = true;
+        renderDrawer('arena');
+        if (typeof sbLoadLeaderboard === 'function') {
+          await sbLoadLeaderboard('atk');
+        }
+        window._arenaLoading = false;
+        window._arenaOpps = getArenaOpponents();
+        if (openTab === 'arena') renderDrawer('arena');
+      });
+      body.appendChild(arQuick);
       const wbCard = document.createElement('div'); wbCard.className = 'card';
       const wbCan = !_wbActive && (state.daily.wbTries || 0) > 0;
       wbCard.innerHTML = `<div class="card-info"><div class="card-title">🐉 限時世界王：星穹毀滅龍（30秒總傷）</div><div class="card-desc">今日剩餘：<b>${state.daily.wbTries || 0} / 3</b> 次｜歷史最高：<b>${fmt(state.wbBestDmg || 0)}</b><br>挑戰期間角色無敵，依總傷害結算星幣、強化金屬與鑽石！</div></div><button class="action-btn" ${wbCan ? '' : 'disabled'}>${_wbActive ? `剩 ${Math.ceil(_wbTimer)}s` : '挑戰'}</button>`;
@@ -5449,23 +5887,30 @@
         sfx.unlock();
         if (_wbActive || (state.daily.wbTries || 0) <= 0) return;
         state.daily.wbTries -= 1;
+        _wbPrevMapIdx = state.mapIdx;
+        const _wbMapIdx = MAPS.findIndex(m => m.id === 'abyss');
+        if (_wbMapIdx >= 0) state.mapIdx = _wbMapIdx;
         _wbActive = true; _wbTimer = 30; _wbDmg = 0;
-        enemies = enemies.filter(x => !x.isWorldBoss);
+        enemies = []; projectiles = [];
+        hero.x = Math.max(80, W * 0.34); hero.y = H * 0.58; hero.tx = null; hero.ty = null;
+        hero.hp = hero.maxHp; hero.sp = hero.maxSp;
         const wb = {
           id: Math.random(), kind: 'detale', name: '星穹毀滅龍 (世界王)', mobLv: 99, elem: '無',
-          x: Math.min(W - 90, hero.x + 120), y: hero.y, r: 44,
-          hp: 999999999, maxHp: 999999999, atk: 0, def: 10, mdef: 10,
+          x: Math.min(W - 86, W * 0.68), y: H * 0.58, vx: 0, vy: 0, r: 44,
+          hp: 999999999, maxHp: 999999999, atkMin: 0, atkMax: 0, atk: 0, def: 10, mdef: 10,
+          baseExp: 0, jobExp: 0,
           speed: 0, atkCd: 99, hitFlash: 0, stun: 0, facing: -1, bob: 0,
-          isBoss: true, isWorldBoss: true
+          walkPhase: 0, tilt: 0, squash: 0, windup: 0, lungeX: 0, lungeY: 0,
+          aggroed: true, isBoss: true, isWorldBoss: true
         };
         enemies.push(wb); activeBoss = wb; hero.targetId = wb.id;
-        showToast('🐉 世界王挑戰開始！30 秒內全力輸出吧！');
+        showToast('🐉 已傳送至蒼淵龍穴！世界王挑戰開始（30 秒內全力輸出）！');
         sfx.boss(); closeDrawer(); saveState(); updateHud();
       });
       body.appendChild(wbCard);
       const dqHdr = document.createElement('div');
       dqHdr.style.cssText = 'font-size:12px;font-weight:900;color:#fde68a;margin:8px 2px 3px;';
-      dqHdr.textContent = `📋 每日懸賞（${state.daily.date}）`;
+      dqHdr.textContent = `📋 每日活動（${state.daily.date}）`;
       body.appendChild(dqHdr);
       DAILY_QUESTS.forEach(q => {
         const cur = Math.min(q.target, state.daily[q.id] || 0);
@@ -5476,7 +5921,7 @@
         if (done) {
           c.querySelector('button').addEventListener('click', () => {
             sfx.unlock(); state.daily.claimed[q.id] = true; q.grant();
-            sfx.levelup(); showToast(`🎉 領取懸賞獎勵：${q.rewardTxt}`);
+            sfx.levelup(); showToast(`🎉 領取活動獎勵：${q.rewardTxt}`);
             saveState(); updateHud(); renderDrawer('events');
           });
         }
@@ -5484,27 +5929,25 @@
       });
       const ttHdr = document.createElement('div');
       ttHdr.style.cssText = 'font-size:12px;font-weight:900;color:#c4b5fd;margin:8px 2px 3px;';
-      ttHdr.textContent = `🏅 成就稱號（已解鎖 ${state.titles.length}/4）`;
+      const _curTB = getActiveTitleBonus();
+      ttHdr.textContent = `🏅 成就稱號（已解鎖 ${state.titles.length}/5）｜目前加成：${state.activeTitle ? _curTB.label : '無'}`;
       body.appendChild(ttHdr);
-      const tRow = document.createElement('div');
-      tRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;';
-      ['', '屠龍者', 'Boss 獵人', '歐皇 4 洞', '墮天征服者'].forEach(t => {
+      ['', '屠龍者', 'Boss 獵人', '歐皇 4 洞', '墮天征服者', '競技霸主'].forEach(t => {
         const unlocked = !t || state.titles.includes(t);
         const active = (state.activeTitle || '') === t;
-        const b = document.createElement('button');
-        b.className = 'inv-mini-btn' + (active ? ' on' : '');
-        b.textContent = t ? `${active ? '★ ' : ''}${t}` : (active ? '★ 無稱號' : '卸下稱號');
-        b.disabled = !unlocked;
-        if (unlocked) {
-          b.addEventListener('click', () => {
-            sfx.unlock(); state.activeTitle = t;
-            showToast(t ? `已配戴稱號：【${t}】` : '已卸下稱號');
+        const bDef = t ? TITLE_BONUSES[t] : null;
+        const c = document.createElement('div'); c.className = 'card';
+        if (active) c.style.borderColor = 'rgba(255,212,82,0.85)';
+        c.innerHTML = `<div class="card-info"><div class="card-title">${active ? '★ ' : ''}${t || '卸下稱號'}${!unlocked ? ' <span style="font-size:10px;color:#94a3b8;">（未解鎖）</span>' : ''}</div><div class="card-desc">${bDef ? bDef.label : '不套用稱號屬性加成'}</div></div><button class="action-btn" ${unlocked && !active ? '' : 'disabled'}>${active ? '配戴中' : unlocked ? '配戴' : '未解鎖'}</button>`;
+        if (unlocked && !active) {
+          c.querySelector('button').addEventListener('click', () => {
+            sfx.unlock(); state.activeTitle = t; _statsCache = null;
+            showToast(t ? `已配戴稱號：【${t}】(${bDef.label})` : '已卸下稱號');
             saveState(); updateHud(); renderDrawer('events');
           });
         }
-        tRow.appendChild(b);
+        body.appendChild(c);
       });
-      body.appendChild(tRow);
     } else if (tab === 'diaShop') {
       titleEl.textContent = `💎 鑽石商店（持有：${fmt(state.diamonds || 0)}）`;
 
@@ -6277,7 +6720,7 @@
   window.addEventListener('beforeunload', () => saveState(true));
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = '2026-12-28-v50';
+  const GAME_VER = '2026-12-28-v59';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
