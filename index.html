@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-28-v15">
+<meta name="game-version" content="2026-12-28-v17">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -740,7 +740,7 @@
               <span class="dot-step boss" id="dotBoss"></span>
             </div>
           </div>
-          <button class="hud-pill-btn bag-btn" id="btnBagQuick" title="道具／裝備欄">🎒 背包</button>
+          <button class="hud-pill-btn bag-btn" id="btnMarketQuick" title="星鑽交易所">⚖️ 交易</button>
           <button class="hud-pill-btn shop-btn" id="btnShopQuick" title="商店（買賣／星幣）">🏪 商店</button>
           <button class="icon-btn" id="btnMute" title="音效開關">🔊</button>
         </div>
@@ -833,9 +833,9 @@
           <span class="tab-ico">📊</span><span>素質</span>
           <span class="tab-dot" id="dotStats"></span>
         </button>
-        <button class="nav-tab" data-tab="gear" id="tabGear">
-          <span class="tab-ico">⚒️</span><span>精煉</span>
-          <span class="tab-dot" id="dotGear"></span>
+        <button class="nav-tab" data-tab="bag" id="tabBag">
+          <span class="tab-ico">🎒</span><span>背包</span>
+          <span class="tab-dot" id="dotIdle"></span>
         </button>
         <button class="nav-tab" data-tab="skills" id="tabSkills">
           <span class="tab-ico">✨</span><span>技能</span>
@@ -844,9 +844,9 @@
         <button class="nav-tab" data-tab="map" id="tabMap">
           <span class="tab-ico">🗺️</span><span>地圖</span>
         </button>
-        <button class="nav-tab" data-tab="idle" id="tabIdle">
-          <span class="tab-ico">⏳</span><span>掛機</span>
-          <span class="tab-dot" id="dotIdle"></span>
+        <button class="nav-tab" data-tab="gear" id="tabGear">
+          <span class="tab-ico">⚒️</span><span>精煉</span>
+          <span class="tab-dot" id="dotGear"></span>
         </button>
       </div>
     </div>
@@ -3683,8 +3683,19 @@
       cxQuick.className = 'action-btn secondary';
       cxQuick.style.cssText = 'width:100%;padding:6px;font-size:11px;margin-bottom:2px;';
       cxQuick.textContent = `📚 查看收集圖鑑（卡片 ${state.codexCards.length}/26｜裝備 ${state.codexGear.length}/56）`;
-      cxQuick.addEventListener('click', () => { sfx.unlock(); renderDrawer('codex'); });
-      body.appendChild(cxQuick);
+      const bagUtilRow = document.createElement('div');
+      bagUtilRow.className = 'shop-cat-row';
+      bagUtilRow.style.gridTemplateColumns = 'repeat(2, 1fr)';
+      const bCx = document.createElement('button');
+      bCx.className = 'shop-cat-btn active';
+      bCx.textContent = `📚 圖鑑 (卡${state.codexCards.length}/裝${state.codexGear.length})`;
+      bCx.addEventListener('click', () => { sfx.unlock(); renderDrawer('codex'); });
+      const bId = document.createElement('button');
+      bId.className = 'shop-cat-btn' + (offlineReward ? ' active' : '');
+      bId.textContent = offlineReward ? '🎁 領取離線收益' : '⏳ 掛機／重置存檔';
+      bId.addEventListener('click', () => { sfx.unlock(); renderDrawer('idle'); });
+      bagUtilRow.appendChild(bCx); bagUtilRow.appendChild(bId);
+      body.appendChild(bagUtilRow);
 
       if (bcat === 'item') {
         const hint = document.createElement('div');
@@ -3829,14 +3840,14 @@
         }
       }
     } else if (tab === 'shop') {
-      if (!window._shopCat) window._shopCat = 'tool';
+      if (!window._shopCat || window._shopCat === 'market') window._shopCat = 'tool';
       const cat = window._shopCat;
       titleEl.textContent = `🏪 星境商店（星幣：${fmt(state.gold)}）`;
 
       const row = document.createElement('div');
       row.className = 'shop-cat-row';
-      row.style.gridTemplateColumns = 'repeat(6, 1fr)';
-      [['tool','道具'],['weapon','武器'],['armor','防具'],['market','⚖️交易'],['sell','賣出'],['topup','💎儲值']].forEach(([k, lbl]) => {
+      row.style.gridTemplateColumns = 'repeat(5, 1fr)';
+      [['tool','道具'],['weapon','武器'],['armor','防具'],['sell','賣出'],['topup','💎儲值']].forEach(([k, lbl]) => {
         const b = document.createElement('button');
         b.className = 'shop-cat-btn' + (cat === k ? ' active' : '');
         b.textContent = lbl;
@@ -3965,193 +3976,6 @@
           });
           body.appendChild(card);
         });
-      } else if (cat === 'market') {
-        ensurePlayerIdentity();
-        if (!window._mktSub) window._mktSub = 'browse';
-        const sub = window._mktSub;
-        const tip = document.createElement('div');
-        tip.style.cssText = 'font-size:10.5px;color:#7dd3fc;padding:0 2px;line-height:1.35;';
-        tip.textContent = '※ 真實跨玩家星鑽交易所（Supabase 雲端同步）｜成交抽成 10%（最低 1 💎），下架不扣費。';
-        body.appendChild(tip);
-
-        const activeMy = sbMyMarketRows.filter(r => r.status === 'active');
-        const soldUnclaimed = sbMyMarketRows.filter(r => r.status === 'sold' && !state.claimedMarketIds.includes(r.id));
-
-        const subRow = document.createElement('div');
-        subRow.className = 'shop-cat-row';
-        subRow.style.gridTemplateColumns = 'repeat(2, 1fr)';
-        [['browse', `瀏覽購買 (${sbMarketRows.length})`], ['sell', `我的上架 (${activeMy.length}${soldUnclaimed.length ? `+${soldUnclaimed.length}待領` : ''})`]].forEach(([sk, sl]) => {
-          const sb = document.createElement('button');
-          sb.className = 'shop-cat-btn' + (sub === sk ? ' active' : '');
-          sb.textContent = sl;
-          sb.addEventListener('click', async () => {
-            window._mktSub = sk;
-            await sbLoadMarket();
-            renderDrawer('shop');
-          });
-          subRow.appendChild(sb);
-        });
-        body.appendChild(subRow);
-
-        if (sub === 'browse') {
-          const refBtn = document.createElement('button');
-          refBtn.className = 'action-btn secondary';
-          refBtn.style.cssText = 'width:100%;padding:6px;font-size:11px;';
-          refBtn.textContent = '🔄 重新整理雲端掛單';
-          refBtn.addEventListener('click', async () => {
-            sfx.unlock();
-            await sbLoadMarket();
-            renderDrawer('shop');
-          });
-          body.appendChild(refBtn);
-
-          if (sbOnlineOk === false) {
-            const eb = document.createElement('div'); eb.className = 'card';
-            eb.innerHTML = `<div class="card-info"><div class="card-title" style="color:#f87171;">無法讀取交易所</div><div class="card-desc">請確認 Supabase 已執行建表 SQL。<br>${sbLastErr}</div></div>`;
-            body.appendChild(eb);
-          } else if (sbMarketRows.length === 0) {
-            const em = document.createElement('div');
-            em.style.cssText = 'font-size:11.5px;color:#9db0c5;text-align:center;padding:16px;';
-            em.textContent = '目前沒有玩家上架中的裝備，可點「我的上架」搶先掛單！';
-            body.appendChild(em);
-          } else {
-            sbMarketRows.forEach(lst => {
-              const it = lst.item_json || {};
-              const isMine = lst.seller_id === state.playerId;
-              const canBuy = !isMine && (state.diamonds || 0) >= lst.price && (state.gearBag || []).length < 24;
-              const c = document.createElement('div'); c.className = 'card';
-              const jobOk = canEquipJob(it);
-              c.innerHTML = `<div class="card-info"><div class="card-title">${it.refine ? `<span style="color:#ffd452;">+${it.refine}</span> ` : ''}${it.name || '裝備'}</div><div class="card-desc">賣家：${lst.seller_name || '旅人'}${isMine ? ' (你)' : ''}｜${it.baseAtk ? `攻+${it.baseAtk} ` : ''}${it.baseDef ? `防+${it.baseDef} ` : ''}${it.baseHp ? `血+${it.baseHp}` : ''}${jobOk ? '' : ' <span style="color:#f87171;">（職業不符）</span>'}</div></div><button class="action-btn" ${canBuy ? '' : 'disabled'}>${isMine ? '我的' : '購買'}<br><span style="font-size:10px">💎 ${lst.price}</span></button>`;
-              c.querySelector('button').addEventListener('click', async () => {
-                sfx.unlock();
-                if (isMine) return;
-                if ((state.diamonds || 0) < lst.price) { showToast('鑽石不足'); return; }
-                if (!Array.isArray(state.gearBag)) state.gearBag = [];
-                if (state.gearBag.length >= 24) { showToast('裝備背包已滿（上限 24）'); return; }
-                try {
-                  const patched = await sbFetch(`/market_listings?id=eq.${lst.id}&status=eq.active`, {
-                    method: 'PATCH',
-                    headers: { 'Prefer': 'return=representation' },
-                    body: JSON.stringify({ status: 'sold', buyer_id: state.playerId, sold_at: new Date().toISOString() })
-                  });
-                  if (!Array.isArray(patched) || patched.length === 0) {
-                    showToast('此商品已被其他玩家買走或下架');
-                    await sbLoadMarket(); renderDrawer('shop'); return;
-                  }
-                  state.diamonds -= lst.price;
-                  state.gearBag.unshift({ ...it, uid: Date.now() + Math.random() });
-                  sfx.enhance(true);
-                  showToast(`💎 已購得【${it.name}】，已放入裝備背包`);
-                  saveState(); updateHud();
-                  await sbSyncPlayer(); await sbLoadMarket();
-                  renderDrawer('shop');
-                } catch (err) {
-                  showToast('購買失敗：' + (err.message || '連線錯誤'));
-                }
-              });
-              body.appendChild(c);
-            });
-          }
-        } else {
-          // Claimable sold listings!
-          soldUnclaimed.forEach(lst => {
-            const it = lst.item_json || {};
-            const fee = calcMarketFee(lst.price);
-            const net = Math.max(0, lst.price - fee);
-            const c = document.createElement('div'); c.className = 'card';
-            c.style.borderColor = '#4ade80';
-            c.innerHTML = `<div class="card-info"><div class="card-title">💰 [已售出] ${it.name || '裝備'}</div><div class="card-desc">成交 💎${lst.price}｜抽成 10%（-${fee}）→ 實拿 <b style="color:#4ade80;">💎${net}</b></div></div><button class="action-btn" style="padding:5px 9px;font-size:10.5px;">領取鑽石</button>`;
-            c.querySelector('button').addEventListener('click', () => {
-              sfx.unlock();
-              if (state.claimedMarketIds.includes(lst.id)) return;
-              state.claimedMarketIds.push(lst.id);
-              state.diamonds = (state.diamonds || 0) + net;
-              sfx.levelup();
-              showToast(`💎 已領取成交收益 💎${net}（已扣手續費 💎${fee}）`);
-              saveState(); updateHud(); sbSyncPlayer();
-              renderDrawer('shop');
-            });
-            body.appendChild(c);
-          });
-
-          // Active listings
-          activeMy.forEach(lst => {
-            const it = lst.item_json || {};
-            const fee = calcMarketFee(lst.price);
-            const net = Math.max(0, lst.price - fee);
-            const c = document.createElement('div'); c.className = 'card';
-            c.innerHTML = `<div class="card-info"><div class="card-title">[上架中] ${it.refine ? `+${it.refine} ` : ''}${it.name || '裝備'}</div><div class="card-desc">定價 💎${lst.price}｜抽成 10%（-${fee}）→ 實拿 <b style="color:#4ade80;">💎${net}</b></div></div><button class="action-btn secondary" style="padding:5px 9px;font-size:10.5px;">下架領回</button>`;
-            c.querySelector('button').addEventListener('click', async () => {
-              sfx.unlock();
-              if (!Array.isArray(state.gearBag)) state.gearBag = [];
-              if (state.gearBag.length >= 24) { showToast('裝備背包已滿，無法領回'); return; }
-              try {
-                await sbFetch(`/market_listings?id=eq.${lst.id}&status=eq.active`, {
-                  method: 'PATCH',
-                  body: JSON.stringify({ status: 'cancelled' })
-                });
-                state.gearBag.unshift({ ...it, uid: Date.now() + Math.random() });
-                sfx.coin(); showToast(`已下架並領回【${it.name}】`);
-                saveState(); updateHud();
-                await sbLoadMarket(); renderDrawer('shop');
-              } catch (err) {
-                showToast('下架失敗：' + (err.message || '連線錯誤'));
-              }
-            });
-            body.appendChild(c);
-          });
-
-          // List gear from gearBag
-          const bagTitle = document.createElement('div');
-          bagTitle.style.cssText = 'font-size:11px;font-weight:800;color:#ffe7a3;padding:4px 2px 0;';
-          bagTitle.textContent = '選擇背包裝備上架（最低定價 💎2）：';
-          body.appendChild(bagTitle);
-          if (!Array.isArray(state.gearBag) || state.gearBag.length === 0) {
-            const em = document.createElement('div');
-            em.style.cssText = 'font-size:11px;color:#9db0c5;text-align:center;padding:8px;';
-            em.textContent = '目前裝備背包沒有可上架的裝備。';
-            body.appendChild(em);
-          } else {
-            state.gearBag.forEach((it, bIdx) => {
-              const defPrice = Math.max(2, Math.round((getEquipSellPrice(it) || 500) / 1000));
-              const c = document.createElement('div'); c.className = 'card';
-              c.innerHTML = `<div class="card-info"><div class="card-title">${it.refine ? `+${it.refine} ` : ''}${it.name}</div><div class="card-desc">手續費試算：<span class="fee-preview">定價 💎${defPrice} → 扣 💎${calcMarketFee(defPrice)} → 實拿 💎${defPrice - calcMarketFee(defPrice)}</span></div></div><div style="display:flex;gap:4px;align-items:center;"><input type="number" class="qty-input" min="2" max="99999" value="${defPrice}" style="width:52px;" /><button class="action-btn" style="padding:5px 8px;font-size:10.5px;">上架</button></div>`;
-              const inp = c.querySelector('input');
-              const preview = c.querySelector('.fee-preview');
-              inp.addEventListener('input', () => {
-                const p = Math.max(2, Math.floor(Number(inp.value) || 2));
-                const f = calcMarketFee(p);
-                preview.textContent = `定價 💎${p} → 扣 💎${f} → 實拿 💎${p - f}`;
-              });
-              c.querySelector('button').addEventListener('click', async () => {
-                sfx.unlock();
-                const p = Math.max(2, Math.min(99999, Math.floor(Number(inp.value) || 2)));
-                const itemCopy = { ...it, sellPrice: getEquipSellPrice(it) };
-                try {
-                  await sbSyncPlayer();
-                  await sbFetch('/market_listings', {
-                    method: 'POST',
-                    body: JSON.stringify({
-                      seller_id: state.playerId,
-                      seller_name: state.nickname || '旅人',
-                      item_json: itemCopy,
-                      price: p,
-                      status: 'active'
-                    })
-                  });
-                  state.gearBag.splice(bIdx, 1);
-                  sfx.coin();
-                  showToast(`已上架【${it.name}】定價 💎${p}（成交抽 10% 扣 💎${calcMarketFee(p)}）`);
-                  saveState(); updateHud();
-                  await sbLoadMarket(); renderDrawer('shop');
-                } catch (err) {
-                  showToast('上架失敗：' + (err.message || '請確認已執行建表 SQL'));
-                }
-              });
-              body.appendChild(c);
-            });
-          }
-        }
       } else if (cat === 'topup') {
         const c = document.createElement('div');
         c.className = 'card';
@@ -4582,6 +4406,195 @@
         });
         body.appendChild(retBtn);
       }
+    } else if (tab === 'market') {
+      titleEl.textContent = `⚖️ 星鑽交易所（💎 ${fmt(state.diamonds || 0)}）`;
+
+        ensurePlayerIdentity();
+        if (!window._mktSub) window._mktSub = 'browse';
+        const sub = window._mktSub;
+        const tip = document.createElement('div');
+        tip.style.cssText = 'font-size:10.5px;color:#7dd3fc;padding:0 2px;line-height:1.35;';
+        tip.textContent = '※ 真實跨玩家星鑽交易所（Supabase 雲端同步）｜成交抽成 10%（最低 1 💎），下架不扣費。';
+        body.appendChild(tip);
+
+        const activeMy = sbMyMarketRows.filter(r => r.status === 'active');
+        const soldUnclaimed = sbMyMarketRows.filter(r => r.status === 'sold' && !state.claimedMarketIds.includes(r.id));
+
+        const subRow = document.createElement('div');
+        subRow.className = 'shop-cat-row';
+        subRow.style.gridTemplateColumns = 'repeat(2, 1fr)';
+        [['browse', `瀏覽購買 (${sbMarketRows.length})`], ['sell', `我的上架 (${activeMy.length}${soldUnclaimed.length ? `+${soldUnclaimed.length}待領` : ''})`]].forEach(([sk, sl]) => {
+          const sb = document.createElement('button');
+          sb.className = 'shop-cat-btn' + (sub === sk ? ' active' : '');
+          sb.textContent = sl;
+          sb.addEventListener('click', async () => {
+            window._mktSub = sk;
+            await sbLoadMarket();
+            renderDrawer('market');
+          });
+          subRow.appendChild(sb);
+        });
+        body.appendChild(subRow);
+
+        if (sub === 'browse') {
+          const refBtn = document.createElement('button');
+          refBtn.className = 'action-btn secondary';
+          refBtn.style.cssText = 'width:100%;padding:6px;font-size:11px;';
+          refBtn.textContent = '🔄 重新整理雲端掛單';
+          refBtn.addEventListener('click', async () => {
+            sfx.unlock();
+            await sbLoadMarket();
+            renderDrawer('market');
+          });
+          body.appendChild(refBtn);
+
+          if (sbOnlineOk === false) {
+            const eb = document.createElement('div'); eb.className = 'card';
+            eb.innerHTML = `<div class="card-info"><div class="card-title" style="color:#f87171;">無法讀取交易所</div><div class="card-desc">請確認 Supabase 已執行建表 SQL。<br>${sbLastErr}</div></div>`;
+            body.appendChild(eb);
+          } else if (sbMarketRows.length === 0) {
+            const em = document.createElement('div');
+            em.style.cssText = 'font-size:11.5px;color:#9db0c5;text-align:center;padding:16px;';
+            em.textContent = '目前沒有玩家上架中的裝備，可點「我的上架」搶先掛單！';
+            body.appendChild(em);
+          } else {
+            sbMarketRows.forEach(lst => {
+              const it = lst.item_json || {};
+              const isMine = lst.seller_id === state.playerId;
+              const canBuy = !isMine && (state.diamonds || 0) >= lst.price && (state.gearBag || []).length < 24;
+              const c = document.createElement('div'); c.className = 'card';
+              const jobOk = canEquipJob(it);
+              c.innerHTML = `<div class="card-info"><div class="card-title">${it.refine ? `<span style="color:#ffd452;">+${it.refine}</span> ` : ''}${it.name || '裝備'}</div><div class="card-desc">賣家：${lst.seller_name || '旅人'}${isMine ? ' (你)' : ''}｜${it.baseAtk ? `攻+${it.baseAtk} ` : ''}${it.baseDef ? `防+${it.baseDef} ` : ''}${it.baseHp ? `血+${it.baseHp}` : ''}${jobOk ? '' : ' <span style="color:#f87171;">（職業不符）</span>'}</div></div><button class="action-btn" ${canBuy ? '' : 'disabled'}>${isMine ? '我的' : '購買'}<br><span style="font-size:10px">💎 ${lst.price}</span></button>`;
+              c.querySelector('button').addEventListener('click', async () => {
+                sfx.unlock();
+                if (isMine) return;
+                if ((state.diamonds || 0) < lst.price) { showToast('鑽石不足'); return; }
+                if (!Array.isArray(state.gearBag)) state.gearBag = [];
+                if (state.gearBag.length >= 24) { showToast('裝備背包已滿（上限 24）'); return; }
+                try {
+                  const patched = await sbFetch(`/market_listings?id=eq.${lst.id}&status=eq.active`, {
+                    method: 'PATCH',
+                    headers: { 'Prefer': 'return=representation' },
+                    body: JSON.stringify({ status: 'sold', buyer_id: state.playerId, sold_at: new Date().toISOString() })
+                  });
+                  if (!Array.isArray(patched) || patched.length === 0) {
+                    showToast('此商品已被其他玩家買走或下架');
+                    await sbLoadMarket(); renderDrawer('market'); return;
+                  }
+                  state.diamonds -= lst.price;
+                  state.gearBag.unshift({ ...it, uid: Date.now() + Math.random() });
+                  sfx.enhance(true);
+                  showToast(`💎 已購得【${it.name}】，已放入裝備背包`);
+                  saveState(); updateHud();
+                  await sbSyncPlayer(); await sbLoadMarket();
+                  renderDrawer('market');
+                } catch (err) {
+                  showToast('購買失敗：' + (err.message || '連線錯誤'));
+                }
+              });
+              body.appendChild(c);
+            });
+          }
+        } else {
+          // Claimable sold listings!
+          soldUnclaimed.forEach(lst => {
+            const it = lst.item_json || {};
+            const fee = calcMarketFee(lst.price);
+            const net = Math.max(0, lst.price - fee);
+            const c = document.createElement('div'); c.className = 'card';
+            c.style.borderColor = '#4ade80';
+            c.innerHTML = `<div class="card-info"><div class="card-title">💰 [已售出] ${it.name || '裝備'}</div><div class="card-desc">成交 💎${lst.price}｜抽成 10%（-${fee}）→ 實拿 <b style="color:#4ade80;">💎${net}</b></div></div><button class="action-btn" style="padding:5px 9px;font-size:10.5px;">領取鑽石</button>`;
+            c.querySelector('button').addEventListener('click', () => {
+              sfx.unlock();
+              if (state.claimedMarketIds.includes(lst.id)) return;
+              state.claimedMarketIds.push(lst.id);
+              state.diamonds = (state.diamonds || 0) + net;
+              sfx.levelup();
+              showToast(`💎 已領取成交收益 💎${net}（已扣手續費 💎${fee}）`);
+              saveState(); updateHud(); sbSyncPlayer();
+              renderDrawer('market');
+            });
+            body.appendChild(c);
+          });
+
+          // Active listings
+          activeMy.forEach(lst => {
+            const it = lst.item_json || {};
+            const fee = calcMarketFee(lst.price);
+            const net = Math.max(0, lst.price - fee);
+            const c = document.createElement('div'); c.className = 'card';
+            c.innerHTML = `<div class="card-info"><div class="card-title">[上架中] ${it.refine ? `+${it.refine} ` : ''}${it.name || '裝備'}</div><div class="card-desc">定價 💎${lst.price}｜抽成 10%（-${fee}）→ 實拿 <b style="color:#4ade80;">💎${net}</b></div></div><button class="action-btn secondary" style="padding:5px 9px;font-size:10.5px;">下架領回</button>`;
+            c.querySelector('button').addEventListener('click', async () => {
+              sfx.unlock();
+              if (!Array.isArray(state.gearBag)) state.gearBag = [];
+              if (state.gearBag.length >= 24) { showToast('裝備背包已滿，無法領回'); return; }
+              try {
+                await sbFetch(`/market_listings?id=eq.${lst.id}&status=eq.active`, {
+                  method: 'PATCH',
+                  body: JSON.stringify({ status: 'cancelled' })
+                });
+                state.gearBag.unshift({ ...it, uid: Date.now() + Math.random() });
+                sfx.coin(); showToast(`已下架並領回【${it.name}】`);
+                saveState(); updateHud();
+                await sbLoadMarket(); renderDrawer('market');
+              } catch (err) {
+                showToast('下架失敗：' + (err.message || '連線錯誤'));
+              }
+            });
+            body.appendChild(c);
+          });
+
+          // List gear from gearBag
+          const bagTitle = document.createElement('div');
+          bagTitle.style.cssText = 'font-size:11px;font-weight:800;color:#ffe7a3;padding:4px 2px 0;';
+          bagTitle.textContent = '選擇背包裝備上架（最低定價 💎2）：';
+          body.appendChild(bagTitle);
+          if (!Array.isArray(state.gearBag) || state.gearBag.length === 0) {
+            const em = document.createElement('div');
+            em.style.cssText = 'font-size:11px;color:#9db0c5;text-align:center;padding:8px;';
+            em.textContent = '目前裝備背包沒有可上架的裝備。';
+            body.appendChild(em);
+          } else {
+            state.gearBag.forEach((it, bIdx) => {
+              const defPrice = Math.max(2, Math.round((getEquipSellPrice(it) || 500) / 1000));
+              const c = document.createElement('div'); c.className = 'card';
+              c.innerHTML = `<div class="card-info"><div class="card-title">${it.refine ? `+${it.refine} ` : ''}${it.name}</div><div class="card-desc">手續費試算：<span class="fee-preview">定價 💎${defPrice} → 扣 💎${calcMarketFee(defPrice)} → 實拿 💎${defPrice - calcMarketFee(defPrice)}</span></div></div><div style="display:flex;gap:4px;align-items:center;"><input type="number" class="qty-input" min="2" max="99999" value="${defPrice}" style="width:52px;" /><button class="action-btn" style="padding:5px 8px;font-size:10.5px;">上架</button></div>`;
+              const inp = c.querySelector('input');
+              const preview = c.querySelector('.fee-preview');
+              inp.addEventListener('input', () => {
+                const p = Math.max(2, Math.floor(Number(inp.value) || 2));
+                const f = calcMarketFee(p);
+                preview.textContent = `定價 💎${p} → 扣 💎${f} → 實拿 💎${p - f}`;
+              });
+              c.querySelector('button').addEventListener('click', async () => {
+                sfx.unlock();
+                const p = Math.max(2, Math.min(99999, Math.floor(Number(inp.value) || 2)));
+                const itemCopy = { ...it, sellPrice: getEquipSellPrice(it) };
+                try {
+                  await sbSyncPlayer();
+                  await sbFetch('/market_listings', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                      seller_id: state.playerId,
+                      seller_name: state.nickname || '旅人',
+                      item_json: itemCopy,
+                      price: p,
+                      status: 'active'
+                    })
+                  });
+                  state.gearBag.splice(bIdx, 1);
+                  sfx.coin();
+                  showToast(`已上架【${it.name}】定價 💎${p}（成交抽 10% 扣 💎${calcMarketFee(p)}）`);
+                  saveState(); updateHud();
+                  await sbLoadMarket(); renderDrawer('market');
+                } catch (err) {
+                  showToast('上架失敗：' + (err.message || '請確認已執行建表 SQL'));
+                }
+              });
+              body.appendChild(c);
+            });
+          }
+        }
     } else if (tab === 'idle') {
       titleEl.textContent = '⏳ 離線掛機與存檔';
       const map = MAPS[state.mapIdx];
@@ -4697,7 +4710,11 @@
     if (e.target.id === 'drawerBackdrop') closeDrawer();
   });
   document.getElementById('btnMapQuick').addEventListener('click', () => openDrawer('map'));
-  document.getElementById('btnBagQuick').addEventListener('click', () => openDrawer('bag'));
+  document.getElementById('btnMarketQuick').addEventListener('click', async () => {
+    sfx.unlock(); openDrawer('market');
+    await sbLoadMarket();
+    if (openTab === 'market') renderDrawer('market');
+  });
   document.getElementById('btnShopQuick').addEventListener('click', () => openDrawer('shop'));
   document.getElementById('btnMute').addEventListener('click', () => {
     sfx.unlock(); sfx.muted = !sfx.muted;
@@ -4916,7 +4933,7 @@
   window.addEventListener('beforeunload', saveState);
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = '2026-12-28-v15';
+  const GAME_VER = '2026-12-28-v17';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
