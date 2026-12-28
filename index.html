@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-28-v8">
+<meta name="game-version" content="2026-12-28-v13">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -1803,8 +1803,9 @@
       : (st.dex + Math.floor(st.str / 5) + lukBonus);
     const gearAtkMult = isMelee ? (1 + st.str * 0.005) : isRanged ? (1 + st.dex * 0.005) : 1;
     const skAllStat = state.job === 'archer' ? (sk.trueSight || 0) : 0;
+    const hasWeapon = !!(state.gear.weapon && state.gear.weapon.name && state.gear.weapon.name !== '無');
     const masteryAtk =
-      (state.job === 'sword' ? (sk.swordMastery || 0) * 4 + (sk.twoHandMastery || 0) * 5 + (sk.spearMastery || 0) * 4 + (sk.cavalierMastery || 0) * 2 + (sk.auraBlade || 0) * 10 : 0) +
+      (state.job === 'sword' ? (hasWeapon ? (sk.swordMastery || 0) * 4 + (sk.twoHandMastery || 0) * 5 + (sk.spearMastery || 0) * 4 : 0) + (sk.cavalierMastery || 0) * 2 + (sk.auraBlade || 0) * 10 : 0) +
       (state.job === 'archer' ? (sk.steelCrow || 0) * 5 : 0);
     const ampMult = state.job === 'mage' ? (1 + (sk.mysticalAmp || 0) * 0.04) : 1.0;
     const matkRaw = Math.floor(10 + state.lv * 4.5 + st.int * 1.5 + lukBonus + rawGearAtk * 0.55);
@@ -1846,7 +1847,7 @@
     const potionMult = 1 + st.vit * 0.02 + hpRecBonus;
 
     const vultBonus = state.job === 'archer' ? (sk.vulturesEye || 0) * 2 : 0;
-    const hit = state.lv + st.dex + cDex + allB + lukBonus + vultBonus + cHit + (state.job === 'sword' ? (sk.spearMastery || 0) * 2 : 0) + (state.job === 'archer' ? (sk.arrowRepel || 0) * 2 : 0);
+    const hit = state.lv + st.dex + cDex + allB + lukBonus + vultBonus + cHit + (state.job === 'sword' && hasWeapon ? (sk.spearMastery || 0) * 2 : 0) + (state.job === 'archer' ? (sk.arrowRepel || 0) * 2 : 0);
     const flee = state.lv + st.agi + cAgi + allB + Math.floor((st.luk + cLuk + allB) / 5) + cFlee + (state.job === 'archer' ? (sk.windWalk || 0) * 3 : 0);
     const perfectDodge = 1 + Math.floor((st.luk + cLuk) / 10) + cPd;
     const def = Math.floor(st.agi / 5) + Math.floor((st.vit + cVit) * 0.6) + gearDef + cDef;
@@ -3346,6 +3347,12 @@
         });
       }
       body.appendChild(jobRow);
+      if (!state.gear.weapon || state.gear.weapon.name === '無') {
+        const bw = document.createElement('div');
+        bw.style.cssText = 'font-size:10.5px;color:#fca5a5;padding:0 2px;font-weight:800;';
+        bw.textContent = '⚠️ 目前未裝備武器（空手狀態），武器修煉被動暫不生效。';
+        body.appendChild(bw);
+      }
 
       const win = document.createElement('div');
       win.className = 'ro-stat-win';
@@ -3524,13 +3531,8 @@
               sfx.enhance(true); showToast(`✨ 精煉成功！+${g.refine} ${g.name}`);
             } else {
               const brokenName = g.name;
-              if (cfg.slot === 'weapon') {
-                state.gear.weapon = { name: JOBS[state.job].weaponName, jobs: ['all'], lv: 1, refine: 0, baseAtk: 15, baseHp: 0, baseDef: 0, slots: 4, cards: [] };
-                showToast(`💥 精煉失敗！${brokenName} 已損毀（補回基礎武器）`);
-              } else {
-                state.gear[cfg.slot] = { name: '無', lv: 1, refine: 0, baseAtk: 0, baseHp: 0, baseDef: 0, slots: 0, cards: [] };
-                showToast(`💥 精煉失敗！${brokenName} 已爆裝消失！`);
-              }
+              state.gear[cfg.slot] = { name: '無', lv: 1, refine: 0, baseAtk: 0, baseHp: 0, baseDef: 0, slots: 0, cards: [] };
+              showToast(`💥 精煉失敗！${brokenName} 已爆裝消失！`);
               sfx.enhance(false);
             }
             saveState(); updateHud(); renderDrawer('gear');
@@ -3675,6 +3677,13 @@
         tabRow.appendChild(b);
       });
       body.appendChild(tabRow);
+
+      const cxQuick = document.createElement('button');
+      cxQuick.className = 'action-btn secondary';
+      cxQuick.style.cssText = 'width:100%;padding:6px;font-size:11px;margin-bottom:2px;';
+      cxQuick.textContent = `📚 查看收集圖鑑（卡片 ${state.codexCards.length}/26｜裝備 ${state.codexGear.length}/56）`;
+      cxQuick.addEventListener('click', () => { sfx.unlock(); renderDrawer('codex'); });
+      body.appendChild(cxQuick);
 
       if (bcat === 'item') {
         const hint = document.createElement('div');
@@ -3919,6 +3928,7 @@
             if (state.gold < it.price) return;
             state.gold -= it.price;
             state.gear.weapon = { name: it.name, jobs: it.jobs || ['all'], lv: 1, refine: 0, baseAtk: it.atk, baseHp: 0, baseDef: 0, slots: it.slots !== undefined ? it.slots : 0, cards: [], sellPrice: Math.floor(it.price / 2) };
+            if (typeof ensureCodex === 'function') ensureCodex();
             sfx.enhance(true); showToast(`已裝備：${it.name}`);
             saveState(); updateHud(); renderDrawer('shop');
           });
@@ -3948,6 +3958,7 @@
               else targetSlot = 'acc1';
             }
             state.gear[targetSlot] = { name: it.name, jobs: it.jobs || ['all'], lv: 1, refine: 0, baseAtk: it.atk || 0, baseHp: it.hp || 0, baseDef: it.def || 0, slots: it.slots !== undefined ? it.slots : 0, cards: [], sellPrice: Math.floor(it.price / 2) };
+            if (typeof ensureCodex === 'function') ensureCodex();
             sfx.enhance(true); showToast(`已裝備：${it.name}`);
             saveState(); updateHud(); renderDrawer('shop');
           });
@@ -4208,6 +4219,12 @@
         }
         body.appendChild(card);
       });
+      const twEntry = document.createElement('div');
+      twEntry.className = 'card';
+      twEntry.style.borderColor = 'rgba(253,224,71,0.65)';
+      twEntry.innerHTML = `<div class="card-info"><div class="card-title">🗼 無盡試煉塔（最高：${state.towerFloor || 0}F）</div><div class="card-desc">挑戰強化試煉守衛，每層必得鍛造原石、每 5 層加贈星輝鋁礦</div></div><button class="action-btn">進入</button>`;
+      twEntry.querySelector('button').addEventListener('click', () => { sfx.unlock(); renderDrawer('tower'); });
+      body.appendChild(twEntry);
     } else if (tab === 'cardSocket') {
       const slotKey = window._socketSlot || 'weapon';
       const slotLbl = { headTop: '頭上', headMid: '頭中', headLow: '頭下', weapon: '武器', shield: '盾牌', armor: '鎧甲', garment: '披肩', shoes: '鞋子', acc1: '飾品1', acc2: '飾品2' };
@@ -4549,6 +4566,21 @@
         closeDrawer(); updateHud();
       });
       body.appendChild(tc);
+      if (activeBoss && activeBoss.isTowerBoss) {
+        const retBtn = document.createElement('button');
+        retBtn.className = 'action-btn secondary';
+        retBtn.style.cssText = 'width:100%;padding:8px;font-size:11.5px;margin-top:4px;border-color:rgba(248,113,113,0.65);color:#fecaca;';
+        retBtn.textContent = `🏳️ 撤退放棄（取消目前 ${activeBoss.name}，不扣經驗）`;
+        retBtn.addEventListener('click', () => {
+          sfx.unlock();
+          enemies = enemies.filter(x => !x.isTowerBoss);
+          activeBoss = null;
+          hero.targetId = null;
+          showToast('已撤退取消試煉守衛（未扣除經驗）');
+          closeDrawer(); updateHud();
+        });
+        body.appendChild(retBtn);
+      }
     } else if (tab === 'idle') {
       titleEl.textContent = '⏳ 離線掛機與存檔';
       const map = MAPS[state.mapIdx];
@@ -4883,7 +4915,7 @@
   window.addEventListener('beforeunload', saveState);
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = '2026-12-28-v8';
+  const GAME_VER = '2026-12-28-v13';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
