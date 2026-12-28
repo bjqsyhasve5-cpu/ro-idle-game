@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-28-v39">
+<meta name="game-version" content="2026-12-28-v41">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -872,8 +872,9 @@
             <button class="hud-pill-btn" id="btnDiaShopQuick" style="height:24px;padding:0 4px;font-size:10px;background:linear-gradient(135deg,rgba(3,105,161,0.94),rgba(14,165,233,0.92));border-color:rgba(125,211,252,0.9);pointer-events:auto;" title="鑽石商店">💎 鑽石</button>
             <button class="hud-pill-btn" id="btnRankQuick" style="height:24px;padding:0 4px;font-size:10px;background:linear-gradient(135deg,rgba(146,64,14,0.92),rgba(202,138,4,0.92));border-color:rgba(253,224,71,0.85);pointer-events:auto;" title="真實玩家排行榜">🏆 排行</button>
           </div>
-          <div class="hud-stat-row" style="margin-top:1px;">
-            <button class="boss-btn waiting" id="btnBossChallenge" style="margin:0 auto;height:25px;min-width:116px;padding:0 16px;font-size:10.5px;pointer-events:auto;">Boss 0/10</button>
+          <div class="hud-stat-row" style="margin-top:1px;gap:6px;">
+            <button class="boss-btn waiting" id="btnBossChallenge" style="margin:0;height:25px;min-width:108px;padding:0 14px;font-size:10.5px;pointer-events:auto;">Boss 0/10</button>
+            <button class="hud-pill-btn" id="btnAutoBoss" style="height:25px;padding:0 10px;font-size:10px;pointer-events:auto;border-color:rgba(148,163,184,0.45);background:rgba(20,28,38,0.85);" title="小怪滿 10 隻自動挑戰 Boss">🔁 自動：關</button>
           </div>
         </div>
         <button class="hud-pill-btn" id="btnTowerAuto" style="display:none;align-self:center;height:24px;padding:0 10px;font-size:10.5px;pointer-events:auto;" title="開關自動連續闖關">🔁 連闖：關</button>
@@ -1588,8 +1589,8 @@
       potInv: { redPot: 10, oraPot: 0, yelPot: 0, whtPot: 0, bluePot: 0 },
       itemInv: { concPot: 0, awakPot: 0, flyWing: 0, bWing: 0 },
       hotbar: [{ kind: 'item', id: 'redPot' }, null, null, null],
-      autoPotCfg: { redPot: true, oraPot: true, yelPot: true, whtPot: false, bluePot: true, hpPct: 50, spPct: 30 },
-      autoPotion: true,
+      autoPotCfg: { redPot: true, oraPot: false, yelPot: false, whtPot: false, bluePot: true, awakPot: false, hpPct: 50, spPct: 30 },
+      autoPotion: true, autoBoss: false,
       job, jobLocked: locked,
       mapIdx: 0, maxMapIdx: 1,
       stageKills: 0, stageGoal: 10,
@@ -1630,7 +1631,12 @@
         state.stats = Object.assign({ str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1 }, parsed.stats || {});
         state.potInv = Object.assign({ redPot: 0, oraPot: 0, yelPot: 0, whtPot: 0, bluePot: 0 }, parsed.potInv || {});
         state.itemInv = Object.assign({ concPot: 0, awakPot: 0, flyWing: 0, bWing: 0, exp5Base: 0, exp5Job: 0 }, parsed.itemInv || {});
-        state.autoPotCfg = Object.assign({ redPot: true, oraPot: true, yelPot: true, whtPot: false, bluePot: true, hpPct: 50, spPct: 30 }, parsed.autoPotCfg || {});
+        state.autoPotCfg = Object.assign({ redPot: true, oraPot: false, yelPot: false, whtPot: false, bluePot: true, awakPot: false, hpPct: 50, spPct: 30 }, parsed.autoPotCfg || {});
+        {
+          const _hpKeys = ['whtPot', 'yelPot', 'oraPot', 'redPot'];
+          const _sel = _hpKeys.find(k => !!state.autoPotCfg[k]);
+          if (_sel) _hpKeys.forEach(k => { state.autoPotCfg[k] = (k === _sel); });
+        }
         const now = Date.now();
         const dtSec = Math.min(3600 * 8, Math.max(0, Math.floor((now - (state.lastSaveTime || now)) / 1000)));
         if (dtSec >= 45) {
@@ -2753,10 +2759,19 @@
     if (state.autoPotion && hero.hp < hero.maxHp * hpThresh && totalPots() > 0) usePotion(true);
     const spThresh = ((state.autoPotCfg && state.autoPotCfg.spPct) || 30) / 100;
     if (state.autoPotion && state.autoPotCfg && state.autoPotCfg.bluePot && hero.sp < hero.maxSp * spThresh && (state.potInv && state.potInv.bluePot > 0)) useBluePotion(true);
+    if (state.autoPotion && state.autoPotCfg && state.autoPotCfg.awakPot && !curMap.isSafe && gameStarted && hero.aspdPotTimer <= 0 && (state.itemInv && state.itemInv.awakPot > 0)) {
+      state.itemInv.awakPot -= 1;
+      hero.aspdPotTimer = 1800; hero.aspdPotMult = 1.15;
+      showToast('🔥 自動續喝：狂速藥水（ASPD +15%／30分鐘）');
+      saveState(); updateHud();
+    }
 
     spawnTimer -= dt;
     const maxMobs = activeBoss ? 5 : 8;
     const curMap = MAPS[state.mapIdx] || MAPS[0];
+    if (state.autoBoss && !curMap.isTower && !curMap.isSafe && !activeBoss && state.stageKills >= state.stageGoal && gameStarted) {
+      spawnEnemy(true); updateHud();
+    }
     if (curMap.isSafe) { hero.hp = Math.min(hero.maxHp, hero.hp + hero.maxHp * 0.25 * dt); hero.sp = Math.min(hero.maxSp, hero.sp + hero.maxSp * 0.35 * dt); enemies = []; }
     else if (curMap.isTower) {
       if (_towerNextTimer > 0) {
@@ -3742,6 +3757,14 @@
       twBtn.style.display = inTw ? 'inline-flex' : 'none';
       const bossCh = getEl('btnBossChallenge');
       if (bossCh) bossCh.style.display = inTw ? 'none' : '';
+      const autoBBtn = getEl('btnAutoBoss');
+      if (autoBBtn) {
+        autoBBtn.style.display = inTw ? 'none' : 'inline-flex';
+        const abOn = !!state.autoBoss;
+        autoBBtn.textContent = abOn ? '🔁 自動：開' : '🔁 自動：關';
+        autoBBtn.style.background = abOn ? 'linear-gradient(135deg,rgba(21,128,61,0.92),rgba(16,185,129,0.88))' : 'rgba(20,28,38,0.85)';
+        autoBBtn.style.borderColor = abOn ? 'rgba(134,239,172,0.9)' : 'rgba(148,163,184,0.45)';
+      }
       if (inTw) {
         twBtn.textContent = state.towerAutoClimb ? '🔁 連闖：開' : '🔁 連闖：關';
         twBtn.style.background = state.towerAutoClimb
@@ -4736,17 +4759,47 @@
       });
       body.appendChild(threshBar);
 
-      // Per-potion toggles
+      // HP Potions (single-select only!)
+      const hpTip = document.createElement('div');
+      hpTip.style.cssText = 'font-size:10.5px;color:#fde68a;font-weight:800;padding:4px 2px 0;';
+      hpTip.textContent = '❤️ HP 補血藥水（同時間單選 1 種）';
+      body.appendChild(hpTip);
+      const hpKeys = ['redPot', 'oraPot', 'yelPot', 'whtPot'];
       const pRow = document.createElement('div'); pRow.className = 'pot-cfg-row';
       [
         ['redPot', '❤️ 紅色藥水', '+55 HP'],
         ['oraPot', '🧡 橙色藥水', '+125 HP'],
         ['yelPot', '💛 黃色藥水', '+225 HP'],
-        ['whtPot', '🤍 白色藥水', '+380 HP'],
-        ['bluePot', '💙 藍色藥水', '+80 SP（低於 30% SP 自動喝）']
+        ['whtPot', '🤍 白色藥水', '+380 HP']
       ].forEach(([k, name, healLbl]) => {
         const on = !!state.autoPotCfg[k];
         const qty = state.potInv[k] || 0;
+        const t = document.createElement('button');
+        t.className = 'pot-toggle' + (on ? ' on' : '');
+        t.innerHTML = `<div style="text-align:left;line-height:1.25;"><div>${name} ×${qty}</div><div style="font-size:9.5px;opacity:0.8;">${healLbl}</div></div><span>${on ? '● 已選' : '未選'}</span>`;
+        t.addEventListener('click', () => {
+          sfx.unlock();
+          const next = !state.autoPotCfg[k];
+          hpKeys.forEach(hk => { state.autoPotCfg[hk] = false; });
+          state.autoPotCfg[k] = next;
+          sfx.coin();
+          saveState(); updateHud(); renderDrawer('autoPot');
+        });
+        pRow.appendChild(t);
+      });
+      body.appendChild(pRow);
+
+      // Independent SP & Buff potions
+      const spTip = document.createElement('div');
+      spTip.style.cssText = 'font-size:10.5px;color:#7dd3fc;font-weight:800;padding:6px 2px 0;';
+      spTip.textContent = '💙 魔力／狀態藥水（可與 HP 並存）';
+      body.appendChild(spTip);
+      const sRow = document.createElement('div'); sRow.className = 'pot-cfg-row';
+      [
+        ['bluePot', '💙 藍色藥水', '+80 SP（低於 30% SP 自動喝）', (state.potInv && state.potInv.bluePot) || 0],
+        ['awakPot', '🔥 狂速藥水', 'ASPD +15%（效果結束自動續喝）', (state.itemInv && state.itemInv.awakPot) || 0]
+      ].forEach(([k, name, healLbl, qty]) => {
+        const on = !!state.autoPotCfg[k];
         const t = document.createElement('button');
         t.className = 'pot-toggle' + (on ? ' on' : '');
         t.innerHTML = `<div style="text-align:left;line-height:1.25;"><div>${name} ×${qty}</div><div style="font-size:9.5px;opacity:0.8;">${healLbl}</div></div><span>${on ? '✓ 啟用' : '關閉'}</span>`;
@@ -4756,9 +4809,9 @@
           sfx.coin();
           saveState(); updateHud(); renderDrawer('autoPot');
         });
-        pRow.appendChild(t);
+        sRow.appendChild(t);
       });
-      body.appendChild(pRow);
+      body.appendChild(sRow);
 
       // Quick manual drink button
       const drinkNow = document.createElement('button');
@@ -5584,6 +5637,12 @@
     if (openTab === 'autoPot') closeDrawer();
     else openDrawer('autoPot');
   });
+  document.getElementById('btnAutoBoss').addEventListener('click', () => {
+    sfx.unlock();
+    state.autoBoss = !state.autoBoss;
+    showToast(state.autoBoss ? '✅ 已開啟自動挑戰 Boss（滿 10 隻自動開打）' : '已關閉自動挑戰 Boss');
+    saveState(); updateHud();
+  });
   document.getElementById('btnBossChallenge').addEventListener('click', () => {
     sfx.unlock(); if (activeBoss) return;
     if (state.stageKills < state.stageGoal) { showToast(`再擊殺 ${state.stageGoal - state.stageKills} 隻小怪即可挑戰 Boss！`); return; }
@@ -5630,7 +5689,7 @@
   window.addEventListener('beforeunload', saveState);
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = '2026-12-28-v39';
+  const GAME_VER = '2026-12-28-v41';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
