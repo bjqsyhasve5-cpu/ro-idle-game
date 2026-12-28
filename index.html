@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-28-v49">
+<meta name="game-version" content="2026-12-28-v50">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -5978,22 +5978,101 @@
     const maxS = it.slots !== undefined ? it.slots : (it.slot === 'weapon' ? 2 : 1);
     const cList = Array.isArray(it.cards) ? it.cards : [];
     const ok = canEquipJob(it);
+    const refable = ['weapon', 'headTop', 'shield', 'armor', 'garment', 'shoes'].includes(it.slot);
+    const isWep = it.slot === 'weapon';
+    const refMatKey = isWep ? 'phracon' : 'elunium';
+    const refMatName = isWep ? '金屬' : '鋁';
+    const refFee = isWep ? 50 : 2000;
+    const refRates = isWep ? REFINE_RATE_W1 : REFINE_RATE_AR;
+    const refSafe = isWep ? 7 : 4;
+    const refRate = refLv < 10 ? (refRates[refLv] !== undefined ? refRates[refLv] : 10) : 0;
+    const canRef = refable && refLv < 10 && (state[refMatKey] || 0) >= 1 && state.gold >= refFee;
+    const compatSlot = (it.slot === 'acc1' || it.slot === 'acc2') ? 'acc' : it.slot;
+    const invCards = Array.isArray(state.cards) ? state.cards : [];
+    const compatCards = [];
+    const seenCn = new Set();
+    invCards.forEach((cn, cIdx) => {
+      const cd = RO_CARDS[cn];
+      if (!cd || cd.slot !== compatSlot || seenCn.has(cn)) return;
+      seenCn.add(cn);
+      compatCards.push({ cn, cIdx, desc: cd.desc });
+    });
+    const insertedHtml = cList.length
+      ? cList.map((cn, si) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:3px 6px;background:rgba(30,41,59,0.75);border-radius:6px;margin-top:3px;"><span style="color:#7dd3fc;">◆ ${cn}</span><button class="inv-mini-btn" data-uncard="${si}" style="padding:1px 6px;font-size:10px;">拔卡</button></div>`).join('')
+      : '<span style="color:#94a3b8;">無</span>';
+    const socketHtml = (cList.length < maxS && compatCards.length)
+      ? `<div style="margin-top:5px;border-top:1px dashed rgba(148,163,184,0.28);padding-top:5px;"><div style="font-size:10.5px;color:#fde68a;margin-bottom:3px;">點擊插卡（空洞 ${maxS - cList.length}）：</div><div style="display:flex;flex-direction:column;gap:3px;max-height:92px;overflow-y:auto;">${compatCards.map(x => `<button class="inv-mini-btn" data-incard="${x.cIdx}" style="text-align:left;padding:3px 6px;font-size:10px;">＋ ${x.cn}（${x.desc}）</button>`).join('')}</div></div>`
+      : (cList.length < maxS ? `<div style="font-size:10px;color:#94a3b8;margin-top:4px;">尚有 ${maxS - cList.length} 個空洞，背包內無可插於此部位的卡片</div>` : '');
     card.innerHTML = `
       <div class="hb-pop-title" style="font-size:15px;display:flex;align-items:center;gap:6px;">${getEquipIconHtml(it, 28)}<span>${refLv ? `<span style="color:#ffd452;">+${refLv}</span> ` : ''}${it.name}</span></div>
-      <div style="font-size:11.5px;line-height:1.6;color:#e2e8f0;background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.28);border-radius:10px;padding:9px 11px;">
+      <div style="font-size:11.5px;line-height:1.55;color:#e2e8f0;background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.28);border-radius:10px;padding:9px 11px;">
         <div>品質：<b style="color:${(it.quality && EQUIP_QUALITY_META[it.quality]) ? EQUIP_QUALITY_META[it.quality].color : '#cbd5e1'};">${(it.quality && EQUIP_QUALITY_META[it.quality]) ? EQUIP_QUALITY_META[it.quality].label : '普通'}</b>｜部位：<b style="color:#93c5fd;">${slotLbl[it.slot] || '裝備'}</b>｜限制：<b style="color:${ok ? '#86efac' : '#f87171'};">${jobLabel(it.jobs)}</b></div>
         ${Array.isArray(it.affixes) && it.affixes.length ? `<div>詞綴：<b style="color:#a7f3d0;">${it.affixes.map(a => `${a.label}+${a.val}${a.unit}`).join(' / ')}</b></div>` : ''}
         <div>數值：${stats.length ? stats.join('｜') : '無基礎屬性加成'}</div>
-        <div>卡洞：${cList.length} / ${maxS}｜已插卡：${cList.length ? cList.join('、') : '無'}</div>
         <div>商店售價：<b style="color:#fde68a;">${fmt(getEquipSellPrice(it))} 星幣</b></div>
+        <div style="margin-top:5px;border-top:1px dashed rgba(148,163,184,0.28);padding-top:5px;">
+          <div>卡洞：${cList.length} / ${maxS}</div>
+          ${insertedHtml}
+          ${socketHtml}
+        </div>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-        <button class="action-btn" data-act="equip" style="padding:8px;font-size:12px;" ${ok ? '' : 'disabled'}>${ok ? '穿戴' : '職業不符'}</button>
-        <button class="action-btn secondary" data-act="sell" style="padding:8px;font-size:12px;">賣出</button>
+      <div style="display:grid;grid-template-columns:${refable ? '1fr 1fr 1fr' : '1fr 1fr'};gap:6px;">
+        <button class="action-btn" data-act="equip" style="padding:8px 4px;font-size:11.5px;" ${ok ? '' : 'disabled'}>${ok ? '穿戴' : '職業不符'}</button>
+        ${refable ? `<button class="action-btn" data-act="refine" style="padding:6px 4px;font-size:10.5px;background:linear-gradient(135deg,#b45309,#d97706);" ${canRef ? '' : 'disabled'}>${refLv >= 10 ? '精煉已滿' : `精煉 ${refRate}%<br><span style="font-size:9px;">${refMatName}1+${refFee}z</span>`}</button>` : ''}
+        <button class="action-btn secondary" data-act="sell" style="padding:8px 4px;font-size:11.5px;">賣出</button>
       </div>
       <button class="action-btn secondary" data-act="close" style="width:100%;padding:6px;font-size:11px;">關閉</button>
     `;
     card.querySelector('[data-act="close"]').addEventListener('click', closeEquipPopup);
+    const refBtn = card.querySelector('[data-act="refine"]');
+    if (refBtn) {
+      refBtn.addEventListener('click', () => {
+        sfx.unlock();
+        if (refLv >= 10 || (state[refMatKey] || 0) < 1 || state.gold < refFee) return;
+        state[refMatKey] -= 1; state.gold -= refFee;
+        if (Math.random() * 100 < refRate) {
+          it.refine = refLv + 1;
+          if (typeof ensureDaily === 'function') { ensureDaily(); state.daily.refine += 1; }
+          sfx.enhance(true); showToast(`✨ 精煉成功！+${it.refine} ${it.name}`);
+          saveState(); updateHud(); renderDrawer('bag'); openEquipPopup(idx);
+        } else if (refLv >= refSafe) {
+          const bName = it.name;
+          state.gearBag.splice(idx, 1);
+          window._selGearIdx = Math.max(0, Math.min(idx, state.gearBag.length - 1));
+          sfx.enhance(false); showToast(`💥 精煉失敗！${bName} 已爆裝消失！`);
+          closeEquipPopup(); saveState(); updateHud(); renderDrawer('bag');
+        } else {
+          sfx.enhance(false); showToast(`💨 精煉失敗（安定值 +${refSafe} 內未損壞）`);
+          saveState(); updateHud(); openEquipPopup(idx);
+        }
+      });
+    }
+    card.querySelectorAll('[data-uncard]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sfx.unlock();
+        const si = Number(btn.dataset.uncard);
+        if (!Array.isArray(it.cards) || !it.cards[si]) return;
+        const removed = it.cards.splice(si, 1)[0];
+        if (!Array.isArray(state.cards)) state.cards = [];
+        state.cards.push(removed);
+        sfx.coin(); showToast(`已拔下卡片：${removed}`);
+        saveState(); updateHud(); renderDrawer('bag'); openEquipPopup(idx);
+      });
+    });
+    card.querySelectorAll('[data-incard]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sfx.unlock();
+        const cIdx = Number(btn.dataset.incard);
+        if (!Array.isArray(it.cards)) it.cards = [];
+        if (it.cards.length >= maxS) return;
+        if (!Array.isArray(state.cards) || !state.cards[cIdx]) return;
+        const cn = state.cards.splice(cIdx, 1)[0];
+        it.cards.push(cn);
+        if (typeof ensureCodex === 'function') ensureCodex();
+        sfx.enhance(true); showToast(`🃏 已鑲嵌卡片：${cn}`);
+        saveState(); updateHud(); renderDrawer('bag'); openEquipPopup(idx);
+      });
+    });
     card.querySelector('[data-act="equip"]').addEventListener('click', () => {
       sfx.unlock();
       if (!canEquipJob(it)) { showToast(`職業不符（限：${jobLabel(it.jobs)}）`); return; }
@@ -6198,7 +6277,7 @@
   window.addEventListener('beforeunload', () => saveState(true));
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = '2026-12-28-v49';
+  const GAME_VER = '2026-12-28-v50';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
