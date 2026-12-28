@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-29-v66">
+<meta name="game-version" content="2026-12-29-v67">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -1229,6 +1229,12 @@
       isTower: true, minLv: 1, hpScale: 1.0, atkScale: 1.0, goldScale: 1.0, expScale: 1.0,
       mobs: [],
       boss: { kind: 'fallen', name: '試煉守衛', hpMult: 1.0 }
+    },
+    {
+      id: 'expRealm', bgKey: 'bg_glast', name: '星輝修煉場（3倍經驗）', icon: '⚡',
+      isExpMap: true, minLv: 1, hpScale: 1.0, atkScale: 1.0, goldScale: 1.0, expScale: 3.0,
+      mobs: [],
+      boss: { kind: 'slime', name: '修煉守衛', hpMult: 1.0 }
     }
   ];
 
@@ -1586,11 +1592,12 @@
   function ensureDaily() {
     const tk = todayKey();
     if (!state.daily || state.daily.date !== tk) {
-      state.daily = { date: tk, kills: 0, boss: 0, refine: 0, tower: 0, claimed: {}, wbTries: 3, arenaTries: 5 };
+      state.daily = { date: tk, kills: 0, boss: 0, refine: 0, tower: 0, claimed: {}, wbTries: 3, arenaTries: 5, expMapSec: 3600 };
     }
     if (!state.daily.claimed) state.daily.claimed = {};
     if (typeof state.daily.wbTries !== 'number') state.daily.wbTries = 3;
     if (typeof state.daily.arenaTries !== 'number') state.daily.arenaTries = 5;
+    if (typeof state.daily.expMapSec !== 'number' || isNaN(state.daily.expMapSec)) state.daily.expMapSec = 3600;
     if (!Array.isArray(state.titles)) state.titles = [];
     if (typeof state.activeTitle !== 'string') state.activeTitle = '';
     if (typeof state.wbBestDmg !== 'number') state.wbBestDmg = 0;
@@ -1622,6 +1629,20 @@
     '墮天征服者': { atkPct: 18, hpPct: 15, defFlat: 18, critMult: 0.25, label: 'ATK +18%｜HP +15%｜DEF +18｜暴傷 +25%' },
     '競技霸主':   { atkPct: 15, hpPct: 12, aspd: 12, crit: 8, critMult: 0.20, label: 'ATK +15%｜HP +12%｜攻速 +12%｜暴率 +8%｜暴傷 +20%' }
   };
+  function fmtExpMapTime(sec) {
+    const s = Math.max(0, Math.floor(sec || 0));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  }
+  function getExpMapSourceMap() {
+    const cap = Math.min(MAPS.length - 1, Math.max(1, state.maxMapIdx || 1));
+    for (let i = cap; i >= 1; i--) {
+      const m = MAPS[i];
+      if (m && !m.isSafe && !m.isTower && !m.isExpMap && Array.isArray(m.mobs) && m.mobs.length > 0) return m;
+    }
+    return MAPS[1] || MAPS[0];
+  }
   function getActiveTitleBonus() {
     const t = (state && state.activeTitle) ? state.activeTitle : '';
     return TITLE_BONUSES[t] || { atkPct: 0, hpPct: 0, defFlat: 0, allStat: 0, aspd: 0, crit: 0, critMult: 0, label: '無加成' };
@@ -2171,6 +2192,10 @@
           const _hpKeys = ['whtPot', 'yelPot', 'oraPot', 'redPot'];
           const _sel = _hpKeys.find(k => !!state.autoPotCfg[k]);
           if (_sel) _hpKeys.forEach(k => { state.autoPotCfg[k] = (k === _sel); });
+        }
+        ensureDaily();
+        if (MAPS[state.mapIdx] && MAPS[state.mapIdx].isExpMap && (state.daily.expMapSec || 0) <= 0) {
+          state.mapIdx = 0;
         }
         const now = Date.now();
         const dtSec = Math.min(3600 * 8, Math.max(0, Math.floor((now - (state.lastSaveTime || now)) / 1000)));
@@ -2935,7 +2960,8 @@
       return e;
     }
 
-    const kind = map.mobs[Math.floor(Math.random() * map.mobs.length)];
+    const mobPool = map.isExpMap ? getExpMapSourceMap().mobs : map.mobs;
+    const kind = mobPool[Math.floor(Math.random() * mobPool.length)] || 'slime';
     const db = RO_MOBS[kind] || RO_MOBS.slime;
     const e = {
       id: Math.random(), kind, name: db.name, mobLv: db.lv, elem: db.elem,
@@ -3037,7 +3063,8 @@
     const db = RO_MOBS[e.kind] || RO_MOBS.slime;
     const baseEx = e.isBoss ? db.baseExp * 8 : (e.baseExp || db.baseExp);
     const jobEx = e.isBoss ? db.jobExp * 8 : (e.jobExp || db.jobExp);
-    const bPotM = hero.baseExpPotTimer > 0 ? 5 : 1; const jPotM = hero.jobExpPotTimer > 0 ? 5 : 1;
+    const mapExpM = map.expScale || 1;
+    const bPotM = (hero.baseExpPotTimer > 0 ? 5 : 1) * mapExpM; const jPotM = (hero.jobExpPotTimer > 0 ? 5 : 1) * mapExpM;
     state.exp += Math.max(1, Math.floor((baseEx / getBaseExpPaceDiv(state.lv)) * bPotM)); state.jobExp += Math.max(1, Math.floor((jobEx / getJobExpPaceDiv(state.jobLv, state.advJob)) * jPotM)); state.totalKills += 1; ensureDaily(); state.daily.kills += 1; if (state.totalKills >= 500) unlockTitle('屠龍者');
     // Authentic 星境: earn 星幣 by selling monster loot drops!
     if (!state.loot) state.loot = {};
@@ -3110,7 +3137,7 @@
       }
       sfx.levelup();
     } else {
-      state.stageKills = Math.min(state.stageGoal, state.stageKills + 1);
+      if (!map.isExpMap) state.stageKills = Math.min(state.stageGoal, state.stageKills + 1);
       if (Math.random() < 0.09) {
         state.phracon = (state.phracon || 0) + 1;
         addFloater(e.x, e.y - 26, '+強化金屬', false, '#9ce8ff');
@@ -3447,7 +3474,7 @@
 
     spawnTimer -= dt;
     const maxMobs = activeBoss ? 5 : 8;
-    if (!_wbActive && !_arenaActive && state.autoBoss && !curMap.isTower && !curMap.isSafe && !activeBoss && state.stageKills >= state.stageGoal && gameStarted) {
+    if (!_wbActive && !_arenaActive && state.autoBoss && !curMap.isTower && !curMap.isSafe && !curMap.isExpMap && !activeBoss && state.stageKills >= state.stageGoal && gameStarted) {
       spawnEnemy(true); updateHud();
     }
     if (_wbActive) { hero.hp = hero.maxHp; hero.sp = hero.maxSp; }
@@ -3880,6 +3907,20 @@
     if (floaters.length > 60) floaters.splice(0, floaters.length - 60);
 
     uiTick += rawDt;
+    if (gameStarted && !_wbActive && !_arenaActive && MAPS[state.mapIdx] && MAPS[state.mapIdx].isExpMap) {
+      ensureDaily();
+      state.daily.expMapSec = Math.max(0, (state.daily.expMapSec || 0) - rawDt);
+      if (state.daily.expMapSec <= 0) {
+        state.daily.expMapSec = 0;
+        state.mapIdx = 0;
+        enemies = [];
+        activeBoss = null;
+        hero.targetId = null;
+        showToast('⏰ 今日 3 倍經驗地圖時間（1 小時）已用完，已自動返回星耀王都！');
+        saveState();
+        updateHud();
+      }
+    }
     if (_wbActive) {
       _wbTimer -= rawDt;
       if (_wbTimer <= 0) {
@@ -4364,8 +4405,18 @@
     const stats = getStats();
     _setText(getEl('stageMapIcon'), map.icon);
     _setText(getEl('stageMapName'), map.name);
-    _setText(getEl('stageWaveText'), `${state.mapIdx + 1}-${Math.min(state.stageGoal, state.stageKills)}/${state.stageGoal}`);
-    const pct = Math.min(100, (state.stageKills / state.stageGoal) * 100);
+    if (map.isExpMap) {
+      ensureDaily();
+      const remS = Math.max(0, state.daily.expMapSec || 0);
+      _setText(getEl('stageWaveText'), `剩餘 ${fmtExpMapTime(remS)}`);
+      const expPctBar = Math.max(0, Math.min(100, (remS / 3600) * 100));
+      _setWidth(getEl('stageFill'), expPctBar);
+      getEl('dot1').classList.toggle('done', expPctBar >= 33);
+      getEl('dot2').classList.toggle('done', expPctBar >= 66);
+    } else {
+      _setText(getEl('stageWaveText'), `${state.mapIdx + 1}-${Math.min(state.stageGoal, state.stageKills)}/${state.stageGoal}`);
+    }
+    const pct = map.isExpMap ? Math.max(0, Math.min(100, ((state.daily && state.daily.expMapSec) || 0) / 3600 * 100)) : Math.min(100, (state.stageKills / state.stageGoal) * 100);
     _setWidth(getEl('stageFill'), pct);
     getEl('dot1').classList.toggle('done', pct >= 33);
     getEl('dot2').classList.toggle('done', pct >= 66);
@@ -4514,6 +4565,10 @@
       if (hero.jobExpPotTimer > 0) {
         activeBuffs.push({ kind: 'item', ico: '📗', name: '5xJob', t: fmtBuffTime(hero.jobExpPotTimer) });
       }
+      if (MAPS[state.mapIdx] && MAPS[state.mapIdx].isExpMap) {
+        ensureDaily();
+        activeBuffs.push({ kind: 'item', ico: '⚡', name: '3x經驗', t: fmtExpMapTime(state.daily.expMapSec || 0) });
+      }
       if (state.fireConv) {
         activeBuffs.push({ kind: 'item', ico: '🔥', name: '火符', t: 'ON' });
       }
@@ -4534,13 +4589,15 @@
 
     const twBtn = getEl('btnTowerAuto');
     if (twBtn) {
-      const inTw = !!(MAPS[state.mapIdx] && MAPS[state.mapIdx].isTower);
+      const curM = MAPS[state.mapIdx];
+      const inTw = !!(curM && curM.isTower);
+      const inExp = !!(curM && curM.isExpMap);
       twBtn.style.display = inTw ? 'inline-flex' : 'none';
       const bossCh = getEl('btnBossChallenge');
-      if (bossCh) bossCh.style.display = inTw ? 'none' : '';
+      if (bossCh) bossCh.style.display = (inTw || inExp) ? 'none' : '';
       const autoBBtn = getEl('btnAutoBoss');
       if (autoBBtn) {
-        autoBBtn.style.display = inTw ? 'none' : 'inline-flex';
+        autoBBtn.style.display = (inTw || inExp) ? 'none' : 'inline-flex';
         const abOn = !!state.autoBoss;
         autoBBtn.textContent = abOn ? '🔁 自動：開' : '🔁 自動：關';
         autoBBtn.style.background = abOn ? 'linear-gradient(135deg,rgba(21,128,61,0.92),rgba(16,185,129,0.88))' : 'rgba(20,28,38,0.85)';
@@ -5433,23 +5490,49 @@
       }
     } else if (tab === 'map') {
       titleEl.textContent = '🗺️ 冒險地圖切換';
+      ensureDaily();
       MAPS.forEach((m, idx) => {
-        const unlocked = !!m.isTower || idx <= state.maxMapIdx, current = idx === state.mapIdx;
+        const unlocked = !!m.isTower || !!m.isExpMap || idx <= state.maxMapIdx, current = idx === state.mapIdx;
+        const expRem = Math.max(0, state.daily.expMapSec || 0);
+        const expOut = !!m.isExpMap && expRem <= 0;
+        const srcMap = m.isExpMap ? getExpMapSourceMap() : null;
+        const descHtml = m.isSafe
+          ? '安全區（自動回滿 HP/SP，無魔物）'
+          : m.isTower
+            ? `獨立試煉地圖｜最高通關：${state.towerFloor || 0}F｜支援自動連闖`
+            : m.isExpMap
+              ? `每日限時 1 小時｜剩餘 <b style="color:${expOut ? '#f87171' : '#fde68a'};">${fmtExpMapTime(expRem)} / 60:00</b>｜Base & Job ×3（對應：${srcMap ? srcMap.name.replace(/\s*\(Lv.*\)/, '') : '一般地圖'}）`
+              : `建議 Lv.${m.minLv}+｜魔物：${m.mobs.map(k => (RO_MOBS[k] ? RO_MOBS[k].name.split(' ')[0] : k)).join('／')}｜MVP：${m.boss.name}`;
+        const btnDisabled = !unlocked || expOut || (current && !m.isTower);
+        const btnLabel = m.isTower
+          ? (current ? '管理' : '進入')
+          : m.isExpMap
+            ? (current ? '修煉中' : expOut ? '已用完' : '進入')
+            : (current ? '探索中' : unlocked ? '前往' : '未解鎖');
         const card = document.createElement('div'); card.className = 'card';
         card.innerHTML = `
           <div class="card-info">
             <div class="card-title">${m.icon} ${m.name} ${current ? '<span style="color:#7dff9b">(目前)</span>' : ''}</div>
-            <div class="card-desc">${m.isSafe ? '安全區（自動回滿 HP/SP，無魔物）' : m.isTower ? `獨立試煉地圖｜最高通關：${state.towerFloor || 0}F｜支援自動連闖` : `建議 Lv.${m.minLv}+｜魔物：${m.mobs.map(k => (RO_MOBS[k] ? RO_MOBS[k].name.split(' ')[0] : k)).join('／')}｜MVP：${m.boss.name}`}</div>
+            <div class="card-desc">${descHtml}</div>
           </div>
-          <button class="action-btn ${current && !m.isTower ? 'secondary' : ''}" ${!unlocked || (current && !m.isTower) ? 'disabled' : ''}>${m.isTower ? (current ? '管理' : '進入') : current ? '探索中' : unlocked ? '前往' : '未解鎖'}</button>
+          <button class="action-btn ${current && !m.isTower ? 'secondary' : ''}" ${btnDisabled ? 'disabled' : ''}>${btnLabel}</button>
         `;
-        if (unlocked && (!current || m.isTower)) {
+        if (!btnDisabled) {
           card.querySelector('button').addEventListener('click', () => {
             sfx.unlock();
             if (m.isTower) { renderDrawer('tower'); return; }
+            if (m.isExpMap) {
+              ensureDaily();
+              if ((state.daily.expMapSec || 0) <= 0) {
+                showToast('⏰ 今日 3 倍經驗地圖時間已用完，明日 00:00 重置！');
+                renderDrawer('map');
+                return;
+              }
+            }
             _towerNextTimer = 0;
-            state.mapIdx = idx; state.stageKills = 0; activeBoss = null; enemies = [];
-            showToast(`已抵達 ${m.name}！`); closeDrawer(); saveState(); updateHud();
+            state.mapIdx = idx; state.stageKills = 0; activeBoss = null; enemies = []; hero.targetId = null;
+            showToast(m.isExpMap ? `⚡ 已進入 ${m.name}（今日剩餘 ${fmtExpMapTime(state.daily.expMapSec)}）` : `已抵達 ${m.name}！`);
+            closeDrawer(); saveState(); updateHud();
           });
         }
         body.appendChild(card);
@@ -6847,6 +6930,7 @@
   });
   document.getElementById('btnBossChallenge').addEventListener('click', () => {
     sfx.unlock(); if (activeBoss) return;
+    if (MAPS[state.mapIdx] && MAPS[state.mapIdx].isExpMap) { showToast('⚡ 修煉場為純刷怪 3 倍經驗地圖，無法挑戰 Boss！'); return; }
     if (state.stageKills < state.stageGoal) { showToast(`再擊殺 ${state.stageGoal - state.stageKills} 隻小怪即可挑戰 Boss！`); return; }
     spawnEnemy(true); updateHud();
   });
@@ -6892,7 +6976,7 @@
   window.addEventListener('beforeunload', () => saveState(true));
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = '2026-12-29-v65';
+  const GAME_VER = ((document.querySelector('meta[name="game-version"]') || {}).content || '').trim() || '2026-12-29-v67';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
