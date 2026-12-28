@@ -2207,10 +2207,9 @@
     const ampMult = state.job === 'mage' ? (1 + (sk.mysticalAmp || 0) * 0.04) : 1.0;
     const matkRaw = Math.floor(10 + state.lv * 4.5 + st.int * 1.5 + intMatkSq + lukBonus + rawGearAtk * 0.55);
     const physRaw = Math.floor(10 + state.lv * 4.5 + statusPhysAtk + masteryAtk + rawGearAtk * 0.55 * gearAtkMult);
-    const bossBonus = 1 + state.bossClearedCount * 0.10;
     const rebornAtkMult = state.reborn ? 1.12 : 1.0;
     const advAtkMult = (state.advJob ? (isMage ? 1.25 : 1.20) : 1.0) * rebornAtkMult * cx.atkMult * ampMult;
-    const atk = Math.floor(((isMage ? matkRaw : physRaw) + cAtk) * bossBonus * advAtkMult);
+    const atk = Math.floor(((isMage ? matkRaw : physRaw) + cAtk) * advAtkMult);
 
     const maxHp = Math.floor((220 + state.lv * 48 + gearHp) * (isMelee ? 1.18 : 1.0) * (1 + st.vit * 0.01) * (state.reborn ? 1.25 : 1.0) * cx.hpMult) + cHp;
     const maxSp = Math.floor((50 + state.lv * 10 + (isMage ? 30 : 0)) * (1 + st.int * 0.01) * (state.reborn ? 1.25 : 1.0) * (1 + (state.job === 'mage' ? (sk.soulDrain || 0) * 0.04 : 0)));
@@ -2237,7 +2236,7 @@
     const critMult = 1.72 + (c.lv || 1) * 0.06 + (state.job === 'sword' ? (sk.auraBlade || 0) * 0.03 : 0) + (state.job === 'archer' ? (sk.trueSight || 0) * 0.03 : 0);
 
     return {
-      atk, physAtk: Math.floor(physRaw * bossBonus), matk: Math.floor(matkRaw * bossBonus),
+      atk, physAtk: Math.floor(physRaw), matk: Math.floor(matkRaw),
       maxHp, maxSp, spRegen, potionMult, hit, flee, perfectDodge,
       def, mdef, maxWeight, castRed, aspdMult, critRate, critMult, jb, moveSpeedMult, rangeBonus, cHpRegen, cUndeadRes, cShadowArmor, cHolyArmor, cSpLeech, cMeteorProc, totalCards: allCardNames.length
     };
@@ -5272,7 +5271,7 @@
       info.innerHTML = `
         <div class="card-info">
           <div class="card-title">目前累積擊殺：${fmt(state.totalKills)} 隻</div>
-          <div class="card-desc">已通關 Boss：${state.bossClearedCount}（全攻擊 +${state.bossClearedCount * 10}%）<br>目前地圖：${map.isSafe ? '安全區（無掛機收益）' : `${map.name}（依真實掉落結算）`}</div>
+          <div class="card-desc">已通關 Boss：${state.bossClearedCount}<br>目前地圖：${map.isSafe ? '安全區（無掛機收益）' : `${map.name}（依真實掉落結算）`}</div>
         </div>
       `;
       body.appendChild(info);
