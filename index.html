@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-28-v28">
+<meta name="game-version" content="2026-12-28-v33">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -180,14 +180,16 @@
 
   /* Buff Status Bar (Skills & Items Countdown) */
   .buff-bar {
-    display: none; flex-wrap: wrap; align-items: center; gap: 4px;
-    padding: 0 2px; pointer-events: none;
+    display: none; flex-wrap: nowrap; align-items: center; gap: 4px;
+    padding: 0 2px; pointer-events: auto;
+    overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
   }
+  .buff-bar::-webkit-scrollbar { display: none; }
   .buff-bar.show { display: flex; }
   .buff-chip {
-    display: inline-flex; align-items: center; gap: 3px;
-    padding: 2px 7px; border-radius: 999px;
-    font-size: 10px; font-weight: 800; line-height: 1.25;
+    display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0;
+    padding: 2px 6px; border-radius: 999px;
+    font-size: 9.5px; font-weight: 800; line-height: 1.2;
     color: #f8fafc; white-space: nowrap;
     backdrop-filter: blur(6px);
     box-shadow: 0 2px 6px rgba(0,0,0,0.35);
@@ -215,7 +217,7 @@
     display: flex; align-items: center; gap: 5px; pointer-events: auto;
   }
   .icon-btn {
-    width: 34px; height: 34px; border-radius: 50%;
+    width: 31px; height: 31px; border-radius: 50%; flex-shrink: 0;
     border: 1.5px solid rgba(255,255,255,0.28);
     background: rgba(18,24,33,0.74); color: #fff;
     display: inline-flex; align-items: center; justify-content: center;
@@ -281,20 +283,42 @@
   }
   /* Classic RO-style Square Inventory Grid */
   .ro-inv-grid {
-    display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px;
     background: rgba(12, 18, 28, 0.72);
     border: 1.5px solid rgba(107, 145, 186, 0.5);
-    border-radius: 12px; padding: 8px;
+    border-radius: 12px; padding: 6px;
   }
   .ro-inv-cell {
     position: relative; aspect-ratio: 1 / 1;
-    border-radius: 8px; padding: 3px;
+    border-radius: 7px; padding: 2px;
     background: linear-gradient(180deg, rgba(35, 50, 72, 0.75), rgba(18, 27, 40, 0.92));
     border: 1.5px solid rgba(140, 178, 220, 0.35);
     color: #f8fafc; cursor: pointer;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    font-size: 20px; line-height: 1;
+    font-size: 17px; line-height: 1;
     user-select: none; -webkit-tap-highlight-color: transparent;
+  }
+  .ro-inv-cell.locked {
+    background: rgba(12, 17, 26, 0.55);
+    border: 1px dashed rgba(251, 191, 36, 0.35);
+    color: #fbbf24; font-size: 13px; opacity: 0.78;
+  }
+  .inv-ctrl-bar {
+    display: flex; flex-wrap: wrap; gap: 4px; align-items: center;
+    justify-content: space-between; margin: 4px 0 2px;
+  }
+  .inv-mini-btn {
+    padding: 4px 7px; border-radius: 7px; font-size: 10px; font-weight: 800;
+    border: 1px solid rgba(148, 163, 184, 0.38);
+    background: rgba(24, 34, 48, 0.92); color: #e2e8f0; cursor: pointer;
+  }
+  .inv-mini-btn.warn {
+    border-color: rgba(251, 191, 36, 0.65);
+    background: rgba(120, 53, 15, 0.55); color: #fde68a;
+  }
+  .inv-mini-btn.on {
+    border-color: rgba(74, 222, 128, 0.75);
+    background: rgba(20, 83, 45, 0.65); color: #bbf7d0;
   }
   .ro-inv-cell.empty {
     background: rgba(15, 23, 35, 0.45);
@@ -352,14 +376,14 @@
   }
   .stage-pill {
     flex: 1; min-width: 0;
-    background: rgba(18, 24, 33, 0.8);
+    background: rgba(18, 24, 33, 0.82);
     border: 1.5px solid rgba(255, 224, 140, 0.45);
-    border-radius: 999px; padding: 4px 12px 5px;
+    border-radius: 999px; padding: 3px 9px 4px;
     backdrop-filter: blur(8px);
     display: flex; flex-direction: column; align-items: center; gap: 3px;
   }
   .stage-title {
-    font-size: 12px; font-weight: 800; letter-spacing: 0.3px;
+    font-size: 10.5px; font-weight: 800; letter-spacing: 0.1px;
     color: #fff6dc; display: flex; align-items: center; gap: 5px;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
   }
@@ -386,8 +410,17 @@
     box-shadow: 0 0 8px rgba(255,91,110,0.85);
   }
   .stats-strip {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 0 2px;
-    font-size: 11px; font-weight: 700;
+    display: flex; flex-direction: column; gap: 4px; padding: 0 2px;
+    font-size: 10.5px; font-weight: 700; width: 100%;
+  }
+  .hud-stat-row {
+    display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%;
+  }
+  .hud-quick-row {
+    display: flex; align-items: center; gap: 5px; width: 100%;
+  }
+  .hud-quick-row > button {
+    flex: 1; justify-content: center; text-align: center;
   }
   .stat-chip {
     background: rgba(15, 20, 28, 0.78);
@@ -466,7 +499,14 @@
     .bars-mini { margin-bottom: 4px; }
     .nav-tab { padding: 5px 2px; font-size: 10px; }
     .nav-tab .tab-ico { font-size: 13px; }
-    .hint-chip { font-size: 9px; padding: 3px 7px; bottom: 6px; }
+    .hint-chip {
+    position: absolute; left: 8px; bottom: 8px;
+    font-size: 9px; font-weight: 600; color: rgba(226, 232, 240, 0.58);
+    background: rgba(10, 14, 20, 0.36);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 999px; padding: 2px 7px;
+    pointer-events: none; z-index: 6;
+  }
   }
   @media (max-width: 360px) {
     .icon-btn { width: 28px; height: 28px; font-size: 12px; }
@@ -511,10 +551,10 @@
     font-size: 9px; font-weight: 800; color: #ffe7a3; margin-top: 2px;
   }
   .rail-badge {
-    position: absolute; top: -3px; right: -4px;
-    min-width: 18px; height: 18px; padding: 0 4px;
-    border-radius: 999px; background: #ff5b5e; color: #fff;
-    border: 1.5px solid #fff; font-size: 9px; font-weight: 900;
+    position: absolute; top: -2px; right: -3px;
+    min-width: 15px; height: 15px; padding: 0 3px;
+    border-radius: 999px; background: #ef4444; color: #fff;
+    border: 1px solid rgba(255,255,255,0.9); font-size: 8px; font-weight: 900;
     display: flex; align-items: center; justify-content: center;
   }
   .rail-cd {
@@ -827,13 +867,17 @@
         </div>
 
         <div class="stats-strip">
-          <div class="stat-chip lv">Lv.<span id="hudLv">1</span></div>
-          <div class="stat-chip gold">Z <span id="hudGold">0</span></div>
-          <div class="stat-chip" style="color:#7dd3fc;">💎 <span id="hudDia">0</span></div>
-          <div class="stat-chip atk">⚔️ <span id="hudAtk">0</span></div>
-          <button class="boss-btn waiting" id="btnBossChallenge">Boss 0/10</button>
-          <button class="hud-pill-btn" id="btnRankQuick" style="height:24px;padding:0 8px;font-size:10.5px;background:linear-gradient(135deg,rgba(146,64,14,0.92),rgba(202,138,4,0.92));border-color:rgba(253,224,71,0.85);pointer-events:auto;" title="真實玩家排行榜">🏆 排行</button>
-          <button class="hud-pill-btn" id="btnDiaShopQuick" style="height:24px;padding:0 8px;font-size:10.5px;background:linear-gradient(135deg,rgba(3,105,161,0.94),rgba(14,165,233,0.92));border-color:rgba(125,211,252,0.9);pointer-events:auto;" title="鑽石商店">💎 鑽石</button>
+          <div class="hud-stat-row">
+            <div class="stat-chip lv">Lv.<span id="hudLv">1</span></div>
+            <div class="stat-chip gold">Z <span id="hudGold">0</span></div>
+            <div class="stat-chip" style="color:#7dd3fc;">💎 <span id="hudDia">0</span></div>
+            <div class="stat-chip atk">⚔️ <span id="hudAtk">0</span></div>
+          </div>
+          <div class="hud-quick-row">
+            <button class="boss-btn waiting" id="btnBossChallenge" style="margin:0;height:24px;padding:0 8px;font-size:10.5px;pointer-events:auto;">Boss 0/10</button>
+            <button class="hud-pill-btn" id="btnRankQuick" style="height:24px;padding:0 8px;font-size:10.5px;background:linear-gradient(135deg,rgba(146,64,14,0.92),rgba(202,138,4,0.92));border-color:rgba(253,224,71,0.85);pointer-events:auto;" title="真實玩家排行榜">🏆 排行</button>
+            <button class="hud-pill-btn" id="btnDiaShopQuick" style="height:24px;padding:0 8px;font-size:10.5px;background:linear-gradient(135deg,rgba(3,105,161,0.94),rgba(14,165,233,0.92));border-color:rgba(125,211,252,0.9);pointer-events:auto;" title="鑽石商店">💎 鑽石</button>
+          </div>
         </div>
         <div class="buff-bar" id="buffBar" aria-label="狀態欄"></div>
         <button class="hud-pill-btn" id="btnTowerAuto" style="display:none;align-self:center;height:24px;padding:0 10px;font-size:10.5px;pointer-events:auto;" title="開關自動連續闖關">🔁 連闖：關</button>
@@ -910,13 +954,13 @@
             <div class="bar-fill sp" id="spBar" style="width:100%"></div>
             <div class="bar-text" id="spText">SP 60 / 60</div>
           </div>
-          <div class="bar-line" style="height:7px">
+          <div class="bar-line" style="height:11px">
             <div class="bar-fill exp" id="expBar" style="width:0%"></div>
-            <div class="bar-text" id="expText">Base 0%</div>
+            <div class="bar-text" id="expText">Base 0.0000%</div>
           </div>
-          <div class="bar-line" style="height:6px">
+          <div class="bar-line" style="height:11px">
             <div class="bar-fill job" id="jobBar" style="width:0%"></div>
-            <div class="bar-text" id="jobText">Job Lv.1 (0%)</div>
+            <div class="bar-text" id="jobText">Job Lv.1 (0.0000%)</div>
           </div>
         </div>
         <button class="speed-pill" id="btnSpeed">1x</button>
@@ -1542,7 +1586,7 @@
       fireConv: false, autoHunt: true,
       statPoints: 10,
       stats: { str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1 },
-      gold: 150, diamonds: 0, phracon: 2, elunium: 0, loot: {}, cards: [], gearBag: [], potions: 10,
+      gold: 150, diamonds: 0, phracon: 2, elunium: 0, loot: {}, cards: [], gearBag: [], equipCap: 24, itemCap: 18, autoSellEquip: false, autoSellNonJobOnly: true, potions: 10,
       potInv: { redPot: 10, oraPot: 0, yelPot: 0, whtPot: 0 },
       itemInv: { concPot: 0, awakPot: 0, flyWing: 0, bWing: 0 },
       hotbar: [{ kind: 'item', id: 'redPot' }, null, null, null],
@@ -1903,6 +1947,181 @@
   function canEquipJob(item) {
     if (!item || !item.jobs || item.jobs.includes('all')) return true;
     return item.jobs.includes(state.job);
+  }
+  const EQUIP_EXPAND_COSTS = [20000, 50000, 100000, 200000, 350000, 500000];
+  const EQUIP_CAP_BASE = 24, EQUIP_CAP_STEP = 6, EQUIP_CAP_MAX = 60;
+  const ITEM_EXPAND_COSTS = [20000, 50000, 100000];
+  const ITEM_CAP_BASE = 18, ITEM_CAP_STEP = 6, ITEM_CAP_MAX = 36;
+  function getEquipCap() { return Math.min(EQUIP_CAP_MAX, Math.max(EQUIP_CAP_BASE, Number(state.equipCap) || EQUIP_CAP_BASE)); }
+  function getItemCap() { return Math.min(ITEM_CAP_MAX, Math.max(ITEM_CAP_BASE, Number(state.itemCap) || ITEM_CAP_BASE)); }
+  function getNextEquipExpandCost() {
+    const tier = Math.floor((getEquipCap() - EQUIP_CAP_BASE) / EQUIP_CAP_STEP);
+    return tier < EQUIP_EXPAND_COSTS.length ? EQUIP_EXPAND_COSTS[tier] : 0;
+  }
+  function getNextItemExpandCost() {
+    const tier = Math.floor((getItemCap() - ITEM_CAP_BASE) / ITEM_CAP_STEP);
+    return tier < ITEM_EXPAND_COSTS.length ? ITEM_EXPAND_COSTS[tier] : 0;
+  }
+  function openPlayerInspectModal(p) {
+    let bd = document.getElementById('playerInspectBackdrop');
+    if (!bd) {
+      bd = document.createElement('div');
+      bd.id = 'playerInspectBackdrop';
+      bd.style.cssText = 'position:fixed;inset:0;z-index:82;background:rgba(5,10,18,0.76);display:flex;align-items:center;justify-content:center;padding:14px;backdrop-filter:blur(3px);';
+      document.body.appendChild(bd);
+    }
+    const sj = p.save_json || {};
+    const stInfo = fmtLastSeen(p.last_seen);
+    const jInfo = JOBS[p.job] || JOBS.sword;
+    const jName = getJobDisplayName(p.job, p.adv_job, !!sj.reborn);
+    const st = sj.stats || null;
+    const gr = sj.gear || null;
+    const slotList = [
+      ['headTop', '頭上'], ['headMid', '頭中'], ['headLow', '頭下'],
+      ['weapon', '武器'], ['shield', '盾牌'], ['armor', '鎧甲'],
+      ['garment', '披肩'], ['shoes', '鞋子'], ['acc1', '飾品1'], ['acc2', '飾品2']
+    ];
+    const statsHtml = st ? `
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:8px 0;">
+        ${[['STR',st.str],['AGI',st.agi],['VIT',st.vit],['INT',st.int],['DEX',st.dex],['LUK',st.luk]].map(([k,v]) =>
+          `<div style="background:rgba(15,23,42,0.75);border:1px solid rgba(148,163,184,0.22);border-radius:7px;padding:4px 6px;display:flex;justify-content:space-between;font-size:11px;"><span style="color:#94a3b8;font-weight:700;">${k}</span><span style="color:#f8fafc;font-weight:900;">${v || 1}</span></div>`
+        ).join('')}
+      </div>
+    ` : `<div style="font-size:11px;color:#94a3b8;padding:6px 0;">此玩家尚無素質紀錄</div>`;
+
+    const gearHtml = gr ? `
+      <div style="display:flex;flex-direction:column;gap:3px;max-height:220px;overflow-y:auto;padding-right:2px;">
+        ${slotList.map(([k, lbl]) => {
+          const it = gr[k];
+          if (!it || it.name === '無') {
+            return `<div style="display:flex;justify-content:space-between;font-size:11px;padding:3px 7px;border-radius:6px;background:rgba(15,23,42,0.45);color:#64748b;"><span>${lbl}</span><span>無</span></div>`;
+          }
+          const maxS = it.slots !== undefined ? it.slots : (k === 'weapon' ? 2 : 1);
+          const cards = Array.isArray(it.cards) ? it.cards : [];
+          const marks = maxS > 0 ? ' ' + '◆'.repeat(cards.length) + '◇'.repeat(Math.max(0, maxS - cards.length)) : '';
+          const cNames = cards.length ? `<div style="font-size:9.5px;color:#7dd3fc;">卡片：${cards.join('、')}</div>` : '';
+          return `<div style="padding:4px 7px;border-radius:6px;background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.2);">
+            <div style="display:flex;justify-content:space-between;gap:6px;font-size:11px;">
+              <span style="color:#94a3b8;flex-shrink:0;">${lbl}</span>
+              <span style="color:#fef08a;font-weight:800;text-align:right;">${it.refine ? `+${it.refine} ` : ''}${it.name}${marks}</span>
+            </div>${cNames}
+          </div>`;
+        }).join('')}
+      </div>
+    ` : `<div style="font-size:11px;color:#94a3b8;padding:8px 0;text-align:center;">此玩家尚無裝備紀錄</div>`;
+
+    bd.innerHTML = `
+      <div style="width:100%;max-width:340px;background:#161e28;border:1.5px solid rgba(255,212,82,0.72);border-radius:16px;padding:14px;box-shadow:0 16px 40px rgba(0,0,0,0.72);">
+        <div style="display:flex;align-items:center;gap:10px;border-bottom:1px solid rgba(148,163,184,0.2);padding-bottom:8px;">
+          <img src="${ASSET_URLS[jInfo.sprite]}" style="width:46px;height:46px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,212,82,0.7);background:#0f172a;" />
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:14px;font-weight:900;color:#fff6dc;display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+              <span>${p.nickname || '旅人'}</span>
+              <span style="font-size:10px;color:${stInfo.online ? '#4ade80' : '#94a3b8'};">${stInfo.label}</span>
+            </div>
+            <div style="font-size:11px;color:#fde68a;font-weight:700;">${jName}｜Base Lv.${p.lv} / Job Lv.${p.job_lv}</div>
+            <div style="font-size:10px;color:#94a3b8;">戰力 ${fmt(p.atk)}${sj.towerFloor ? `｜試煉塔 ${sj.towerFloor}F` : ''}${p.map_name ? `｜${p.map_name.split(' (')[0]}` : ''}</div>
+          </div>
+        </div>
+        <div style="font-size:10.5px;color:#7dd3fc;font-weight:800;margin-top:8px;">📊 六大素質</div>
+        ${statsHtml}
+        <div style="font-size:10.5px;color:#ffe7a3;font-weight:800;margin:6px 0 4px;">🛡️ 全身裝備</div>
+        ${gearHtml}
+        <button id="piCloseBtn" class="action-btn" style="width:100%;margin-top:10px;padding:7px 0;font-size:12px;">關閉</button>
+      </div>
+    `;
+    bd.style.display = 'flex';
+    const close = () => { bd.style.display = 'none'; };
+    bd.querySelector('#piCloseBtn').onclick = () => { sfx.unlock(); close(); };
+    bd.onclick = (ev) => { if (ev.target === bd) close(); };
+  }
+  function openConfirmModal(title, message, onYes) {
+    let bd = document.getElementById('confirmPopBackdrop');
+    if (!bd) {
+      bd = document.createElement('div');
+      bd.id = 'confirmPopBackdrop';
+      bd.style.cssText = 'position:fixed;inset:0;z-index:80;background:rgba(5,10,18,0.72);display:flex;align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(2px);';
+      document.body.appendChild(bd);
+    }
+    bd.innerHTML = `
+      <div style="width:100%;max-width:300px;background:#161e28;border:1.5px solid rgba(255,212,82,0.72);border-radius:14px;padding:16px 14px;box-shadow:0 12px 32px rgba(0,0,0,0.65);text-align:center;">
+        <div style="font-size:14px;font-weight:900;color:#ffe7a3;margin-bottom:8px;">${title}</div>
+        <div style="font-size:12px;color:#e2e8f0;line-height:1.5;white-space:pre-line;margin-bottom:14px;">${message}</div>
+        <div style="display:flex;gap:8px;">
+          <button id="cfmNoBtn" class="action-btn" style="flex:1;padding:8px 0;font-size:12px;background:#334155;border-color:#475569;color:#e2e8f0;">取消</button>
+          <button id="cfmYesBtn" class="action-btn" style="flex:1;padding:8px 0;font-size:12px;">確定</button>
+        </div>
+      </div>
+    `;
+    bd.style.display = 'flex';
+    const close = () => { bd.style.display = 'none'; };
+    bd.querySelector('#cfmNoBtn').onclick = () => { sfx.unlock(); close(); };
+    bd.querySelector('#cfmYesBtn').onclick = () => { sfx.unlock(); close(); if (typeof onYes === 'function') onYes(); };
+    bd.onclick = (ev) => { if (ev.target === bd) close(); };
+  }
+  function tryExpandEquipCap() {
+    const cost = getNextEquipExpandCost();
+    if (!cost) { showToast('裝備背包已達最大 60 格！'); return; }
+    if ((state.gold || 0) < cost) { showToast(`星幣不足（需要 ${fmt(cost)} 星幣）`); return; }
+    openConfirmModal('🔓 擴充裝備背包', `花費 ${fmt(cost)} 星幣
+擴充 +6 格（${getEquipCap()} → ${getEquipCap() + EQUIP_CAP_STEP} 格）？`, () => {
+      if ((state.gold || 0) < cost) { showToast(`星幣不足（需要 ${fmt(cost)} 星幣）`); return; }
+      state.gold -= cost;
+      state.equipCap = getEquipCap() + EQUIP_CAP_STEP;
+      sfx.coin(); showToast(`✅ 裝備背包已擴充至 ${state.equipCap} 格！`);
+      saveState(); updateHud(); renderDrawer('bag');
+    });
+  }
+  function tryExpandItemCap() {
+    const cost = getNextItemExpandCost();
+    if (!cost) { showToast('道具欄已達最大 36 格！'); return; }
+    if ((state.gold || 0) < cost) { showToast(`星幣不足（需要 ${fmt(cost)} 星幣）`); return; }
+    openConfirmModal('🔓 擴充道具欄', `花費 ${fmt(cost)} 星幣
+擴充 +6 格（${getItemCap()} → ${getItemCap() + ITEM_CAP_STEP} 格）？`, () => {
+      if ((state.gold || 0) < cost) { showToast(`星幣不足（需要 ${fmt(cost)} 星幣）`); return; }
+      state.gold -= cost;
+      state.itemCap = getItemCap() + ITEM_CAP_STEP;
+      sfx.coin(); showToast(`✅ 道具欄已擴充至 ${state.itemCap} 格！`);
+      saveState(); updateHud(); renderDrawer('bag');
+    });
+  }
+  function isSafeToQuickSell(it) {
+    if (!it) return false;
+    if ((it.refine || 0) > 0) return false;
+    if (Array.isArray(it.cards) && it.cards.length > 0) return false;
+    return true;
+  }
+  function getQuickSellPreview(nonJobOnly) {
+    const bag = state.gearBag || [];
+    let count = 0, total = 0;
+    bag.forEach(it => {
+      if (!isSafeToQuickSell(it)) return;
+      if (nonJobOnly && canEquipJob(it)) return;
+      count++;
+      total += getEquipSellPrice(it);
+    });
+    return { count, total };
+  }
+  function quickSellGear(nonJobOnly, refreshTab) {
+    const p = getQuickSellPreview(nonJobOnly);
+    if (p.count <= 0) {
+      showToast(nonJobOnly ? '沒有可出售的非本職安全裝備' : '沒有可出售的安全裝備（已自動略過 +1 與插卡裝）');
+      return;
+    }
+    const label = nonJobOnly ? '非本職業裝備' : '背包安全裝備（已略過 +1 與插卡裝）';
+    openConfirmModal('💰 一鍵賣裝確認', `確定賣出 ${p.count} 件${label}？\n共可獲得 ${fmt(p.total)} 星幣`, () => {
+      let sold = 0, gain = 0;
+      state.gearBag = (state.gearBag || []).filter(it => {
+        if (!isSafeToQuickSell(it)) return true;
+        if (nonJobOnly && canEquipJob(it)) return true;
+        sold++; gain += getEquipSellPrice(it);
+        return false;
+      });
+      state.gold = (state.gold || 0) + gain;
+      window._selGearIdx = state.gearBag.length > 0 ? 0 : -1;
+      sfx.coin(); showToast(`💰 一鍵賣出 ${sold} 件裝備，獲得 ${fmt(gain)} 星幣！`);
+      saveState(); updateHud(); renderDrawer(refreshTab || 'bag');
+    });
   }
 
   function getStats() {
@@ -2303,21 +2522,37 @@
       const pool = RO_BOSS_EQUIP_DROPS[kind] || ['solarHelm', 'orleansGlv', 'valkMantle', 'variantSh', 'moonDagger'];
       const pickKey = pool[Math.floor(Math.random() * pool.length)];
       const tpl = RO_EQUIP_DB[pickKey];
-      if (state.gearBag.length < 24) {
+      if (state.gearBag.length < getEquipCap()) {
         state.gearBag.unshift({ ...tpl, lv: 1, refine: 0, cards: [], uid: Date.now() + Math.random() });
+        if (typeof ensureCodex === 'function') ensureCodex();
         showToast(`👑 Boss 掉落：【${tpl.name}】（固定素質）`);
         saveState();
+      } else {
+        showToast(`⚠️ 裝備背包已滿（${getEquipCap()}格），Boss 掉落未能收入！`);
       }
       return;
     }
     list.forEach(([key, chance]) => {
-      if (Math.random() < chance && state.gearBag.length < 24) {
+      if (Math.random() < chance) {
         const tpl = RO_EQUIP_DB[key];
         if (!tpl) return;
-        state.gearBag.unshift({ ...tpl, lv: 1, refine: 0, cards: [], uid: Date.now() + Math.random() });
-        if (typeof ensureCodex === 'function') ensureCodex();
-        showToast(`🎁 掉落裝備：【${tpl.name}】（已放入背包）`);
-        saveState();
+        if (state.autoSellEquip && (!state.autoSellNonJobOnly || !canEquipJob(tpl))) {
+          if (!state.codexGear) state.codexGear = {};
+          state.codexGear[tpl.name] = true;
+          const sellV = getEquipSellPrice(tpl);
+          state.gold = (state.gold || 0) + sellV;
+          showToast(`🪙 自動賣出【${tpl.name}】+${fmt(sellV)} 星幣`);
+          saveState(); updateHud();
+          return;
+        }
+        if (state.gearBag.length < getEquipCap()) {
+          state.gearBag.unshift({ ...tpl, lv: 1, refine: 0, cards: [], uid: Date.now() + Math.random() });
+          if (typeof ensureCodex === 'function') ensureCodex();
+          showToast(`🎁 掉落裝備：【${tpl.name}】（已放入背包）`);
+          saveState();
+        } else {
+          showToast(`⚠️ 裝備背包已滿（${getEquipCap()}格），可擴充或開啟自動賣裝`);
+        }
       }
     });
   }
@@ -3335,11 +3570,11 @@
 
     const expPct = Math.max(0, Math.min(100, (state.exp / state.expNeed) * 100));
     getEl('expBar').style.width = expPct + '%';
-    getEl('expText').textContent = `Base ${Math.floor(expPct)}%`;
+    getEl('expText').textContent = `Base ${expPct.toFixed(4)}%`;
 
     const jobPct = Math.max(0, Math.min(100, (state.jobExp / state.jobExpNeed) * 100));
     getEl('jobBar').style.width = jobPct + '%';
-    getEl('jobText').textContent = `Job Lv.${state.jobLv} (${Math.floor(jobPct)}%)`;
+    getEl('jobText').textContent = `Job Lv.${state.jobLv} (${jobPct.toFixed(4)}%)`;
 
     getEl('btnFireConv').classList.toggle('fire-on', !!state.fireConv);
     getEl('fireMode').textContent = state.fireConv ? '火屬性' : '火符';
@@ -3895,10 +4130,26 @@
           cell.addEventListener('click', () => { sfx.unlock(); window._selItemId = it.id; renderDrawer('bag'); });
           grid.appendChild(cell);
         });
-        for (let k = list.length; k < 15; k++) {
+        const iCap = getItemCap();
+        const iNextCost = getNextItemExpandCost();
+        for (let k = list.length; k < iCap; k++) {
           const emp = document.createElement('div'); emp.className = 'ro-inv-cell empty';
           grid.appendChild(emp);
         }
+        if (iNextCost > 0) {
+          for (let k = 0; k < ITEM_CAP_STEP; k++) {
+            const lk = document.createElement('button');
+            lk.className = 'ro-inv-cell locked';
+            lk.title = `點擊花費 ${fmt(iNextCost)} 星幣擴充 +6 格`;
+            lk.innerHTML = `<span>🔒</span><span class="c-name" style="color:#fde68a;">${fmt(iNextCost)}</span>`;
+            lk.addEventListener('click', () => { sfx.unlock(); tryExpandItemCap(); });
+            grid.appendChild(lk);
+          }
+        }
+        const iMeta = document.createElement('div');
+        iMeta.className = 'inv-ctrl-bar';
+        iMeta.innerHTML = `<span style="font-size:10.5px;color:#9db0c5;font-weight:700;">道具欄：${list.length} / ${iCap} 格${iCap < ITEM_CAP_MAX ? `（點 🔒 花 ${fmt(iNextCost)} 星幣 +6）` : '（已滿）'}</span>`;
+        body.appendChild(iMeta);
         body.appendChild(grid);
 
         const sel = list.find(x => x.id === window._selItemId) || list[0];
@@ -3952,9 +4203,36 @@
         body.appendChild(eqWin);
 
         const slotLbl = { headTop: '頭上', headMid: '頭中', headLow: '頭下', weapon: '武器', shield: '盾牌', armor: '鎧甲', garment: '披肩', shoes: '鞋子', acc: '飾品', acc1: '飾品1', acc2: '飾品2' };
+        const eCap = getEquipCap();
+        const eNextCost = getNextEquipExpandCost();
+        const ctrlBar = document.createElement('div');
+        ctrlBar.className = 'inv-ctrl-bar';
+        ctrlBar.innerHTML = `
+          <span style="font-size:10.5px;color:#9db0c5;font-weight:700;">裝備：${state.gearBag.length}/${eCap}</span>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;">
+            <button class="inv-mini-btn warn" data-act="sell-nonjob">賣非本職</button>
+            <button class="inv-mini-btn warn" data-act="sell-all">一鍵全賣</button>
+            <button class="inv-mini-btn ${state.autoSellEquip ? 'on' : ''}" data-act="auto-tog">自動賣:${state.autoSellEquip ? '開' : '關'}</button>
+            <button class="inv-mini-btn ${state.autoSellNonJobOnly ? 'on' : ''}" data-act="auto-job">${state.autoSellNonJobOnly ? '僅非本職' : '含本職'}</button>
+          </div>
+        `;
+        ctrlBar.querySelector('[data-act="sell-nonjob"]').addEventListener('click', () => { sfx.unlock(); quickSellGear(true, 'bag'); });
+        ctrlBar.querySelector('[data-act="sell-all"]').addEventListener('click', () => { sfx.unlock(); quickSellGear(false, 'bag'); });
+        ctrlBar.querySelector('[data-act="auto-tog"]').addEventListener('click', () => {
+          sfx.unlock(); state.autoSellEquip = !state.autoSellEquip;
+          showToast(state.autoSellEquip ? '✅ 已開啟自動賣裝（保留 Boss 掉裝）' : '已關閉自動賣裝');
+          saveState(); renderDrawer('bag');
+        });
+        ctrlBar.querySelector('[data-act="auto-job"]').addEventListener('click', () => {
+          sfx.unlock(); state.autoSellNonJobOnly = !state.autoSellNonJobOnly;
+          showToast(state.autoSellNonJobOnly ? '自動賣裝：僅賣非本職業' : '自動賣裝：包含本職業一般掉裝');
+          saveState(); renderDrawer('bag');
+        });
+        body.appendChild(ctrlBar);
+
         const slotIco = { headTop: '🎩', headMid: '🕶️', headLow: '😷', weapon: '⚔️', shield: '🛡️', armor: '🥋', garment: '🧣', shoes: '👢', acc: '💍', acc1: '💍', acc2: '💍' };
         const grid = document.createElement('div'); grid.className = 'ro-inv-grid';
-        const showSlots = Math.max(20, Math.ceil(state.gearBag.length / 5) * 5);
+        const showSlots = eCap;
         if (typeof window._selGearIdx !== 'number' || window._selGearIdx >= state.gearBag.length) {
           window._selGearIdx = state.gearBag.length > 0 ? 0 : -1;
         }
@@ -3970,6 +4248,16 @@
         for (let k = state.gearBag.length; k < showSlots; k++) {
           const emp = document.createElement('div'); emp.className = 'ro-inv-cell empty';
           grid.appendChild(emp);
+        }
+        if (eNextCost > 0) {
+          for (let k = 0; k < EQUIP_CAP_STEP; k++) {
+            const lk = document.createElement('button');
+            lk.className = 'ro-inv-cell locked';
+            lk.title = `點擊花費 ${fmt(eNextCost)} 星幣擴充 +6 格`;
+            lk.innerHTML = `<span>🔒</span><span class="c-name" style="color:#fde68a;">${fmt(eNextCost)}</span>`;
+            lk.addEventListener('click', () => { sfx.unlock(); tryExpandEquipCap(); });
+            grid.appendChild(lk);
+          }
         }
         body.appendChild(grid);
 
@@ -4147,10 +4435,12 @@
             sfx.unlock();
             if (!canEquipJob(it)) { showToast(`職業不符（限：${jobLabel(it.jobs)}）`); return; }
             if (state.gold < it.price) return;
+            if (!Array.isArray(state.gearBag)) state.gearBag = [];
+            if (state.gearBag.length >= getEquipCap()) { showToast(`⚠️ 裝備背包已滿（${getEquipCap()}格），請先賣出或擴充！`); return; }
             state.gold -= it.price;
-            state.gear.weapon = { name: it.name, jobs: it.jobs || ['all'], lv: 1, refine: 0, baseAtk: it.atk, baseHp: 0, baseDef: 0, slots: it.slots !== undefined ? it.slots : 0, cards: [], sellPrice: Math.floor(it.price / 2) };
+            state.gearBag.unshift({ slot: 'weapon', name: it.name, jobs: it.jobs || ['all'], lv: 1, refine: 0, baseAtk: it.atk, baseHp: 0, baseDef: 0, slots: it.slots !== undefined ? it.slots : 0, cards: [], sellPrice: Math.floor(it.price / 2), uid: Date.now() + Math.random() });
             if (typeof ensureCodex === 'function') ensureCodex();
-            sfx.enhance(true); showToast(`已裝備：${it.name}`);
+            sfx.coin(); showToast(`已購買：${it.name}（已放入裝備背包）`);
             saveState(); updateHud(); renderDrawer('shop');
           });
           body.appendChild(card);
@@ -4171,16 +4461,13 @@
             sfx.unlock();
             if (!canEquipJob(it)) { showToast(`職業不符（限：${jobLabel(it.jobs)}）`); return; }
             if (state.gold < it.price) return;
+            if (!Array.isArray(state.gearBag)) state.gearBag = [];
+            if (state.gearBag.length >= getEquipCap()) { showToast(`⚠️ 裝備背包已滿（${getEquipCap()}格），請先賣出或擴充！`); return; }
             state.gold -= it.price;
-            let targetSlot = it.slot || 'armor';
-            if (targetSlot === 'acc' || targetSlot === 'acc1' || targetSlot === 'acc2') {
-              if (!state.gear.acc1 || state.gear.acc1.name === '無') targetSlot = 'acc1';
-              else if (!state.gear.acc2 || state.gear.acc2.name === '無') targetSlot = 'acc2';
-              else targetSlot = 'acc1';
-            }
-            state.gear[targetSlot] = { name: it.name, jobs: it.jobs || ['all'], lv: 1, refine: 0, baseAtk: it.atk || 0, baseHp: it.hp || 0, baseDef: it.def || 0, slots: it.slots !== undefined ? it.slots : 0, cards: [], sellPrice: Math.floor(it.price / 2) };
+            const buySlot = (it.slot === 'acc1' || it.slot === 'acc2') ? 'acc' : (it.slot || 'armor');
+            state.gearBag.unshift({ slot: buySlot, name: it.name, jobs: it.jobs || ['all'], lv: 1, refine: 0, baseAtk: it.atk || 0, baseHp: it.hp || 0, baseDef: it.def || 0, slots: it.slots !== undefined ? it.slots : 0, cards: [], sellPrice: Math.floor(it.price / 2), uid: Date.now() + Math.random() });
             if (typeof ensureCodex === 'function') ensureCodex();
-            sfx.enhance(true); showToast(`已裝備：${it.name}`);
+            sfx.coin(); showToast(`已購買：${it.name}（已放入裝備背包）`);
             saveState(); updateHud(); renderDrawer('shop');
           });
           body.appendChild(card);
@@ -4206,6 +4493,24 @@
           saveState(); updateHud(); renderDrawer('shop');
         });
         body.appendChild(sellAll);
+
+        const njPrev = getQuickSellPreview(true);
+        const allPrev = getQuickSellPreview(false);
+        const sellEqCard = document.createElement('div'); sellEqCard.className = 'card';
+        sellEqCard.style.cssText = 'flex-direction:column;align-items:stretch;gap:6px;';
+        sellEqCard.innerHTML = `
+          <div class="card-info">
+            <div class="card-title">⚔️ 裝備一鍵出售（自動略過 +1／插卡裝）</div>
+            <div class="card-desc">非本職可賣 <b style="color:#fde68a">${njPrev.count} 件（${fmt(njPrev.total)} 星幣）</b>｜全部可賣 <b style="color:#ffd452">${allPrev.count} 件（${fmt(allPrev.total)} 星幣）</b></div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="action-btn" data-act="sh-sell-nj" style="flex:1;padding:6px 0;font-size:11px;" ${njPrev.count > 0 ? '' : 'disabled'}>賣非本職</button>
+            <button class="action-btn" data-act="sh-sell-all" style="flex:1;padding:6px 0;font-size:11px;" ${allPrev.count > 0 ? '' : 'disabled'}>一鍵全賣</button>
+          </div>
+        `;
+        sellEqCard.querySelector('[data-act="sh-sell-nj"]').addEventListener('click', () => { sfx.unlock(); quickSellGear(true, 'shop'); });
+        sellEqCard.querySelector('[data-act="sh-sell-all"]').addEventListener('click', () => { sfx.unlock(); quickSellGear(false, 'shop'); });
+        body.appendChild(sellEqCard);
 
         if (keys.length === 0) {
           const empty = document.createElement('div');
@@ -4509,13 +4814,16 @@
           const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
           const row = document.createElement('div');
           row.className = 'card';
+          row.style.cursor = 'pointer';
           if (isMe) row.style.borderColor = 'rgba(255,212,82,0.75)';
           row.innerHTML = `
             <div class="card-info">
               <div class="card-title">${medal} ${p.nickname || '旅人'}${isMe ? ' <span style="color:#ffd452;font-size:10px;">(你)</span>' : ''} <span style="font-size:10px;color:${stInfo.online ? '#4ade80' : '#94a3b8'};">${stInfo.label}</span></div>
               <div class="card-desc">${jName}｜Base Lv.${p.lv} / Job Lv.${p.job_lv}｜戰力 ${fmt(p.atk)}${p.map_name ? `｜${p.map_name.split(' (')[0]}` : ''}</div>
             </div>
+            <span style="font-size:11px;color:#ffd452;font-weight:800;white-space:nowrap;">查看 ›</span>
           `;
+          row.addEventListener('click', () => { sfx.unlock(); openPlayerInspectModal(p); });
           body.appendChild(row);
         });
       }
@@ -5289,7 +5597,7 @@
   window.addEventListener('beforeunload', saveState);
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = '2026-12-28-v28';
+  const GAME_VER = '2026-12-28-v33';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
