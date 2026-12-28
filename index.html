@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-28-v42">
+<meta name="game-version" content="2026-12-28-v43">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -5746,7 +5746,7 @@
   window.addEventListener('beforeunload', () => saveState(true));
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = '2026-12-28-v42';
+  const GAME_VER = '2026-12-28-v43';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
@@ -5766,7 +5766,7 @@
   if (_updBtn) {
     _updBtn.addEventListener('click', async () => {
       _updBtn.textContent = '⏳ 正在存檔並更新…';
-      saveState();
+      saveState(true);
       try { await sbSyncPlayer(); } catch (_) {}
       location.replace(location.pathname + '?v=' + Date.now());
     });
