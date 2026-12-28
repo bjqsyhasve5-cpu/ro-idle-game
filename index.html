@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-28-v46">
+<meta name="game-version" content="2026-12-28-v47">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -4732,18 +4732,17 @@
       } else if (cat === 'weapon') {
         RO_SHOP.weapon.forEach(it => {
           const jobOk = canEquipJob(it);
-          const can = state.gold >= it.price && jobOk;
+          const can = state.gold >= it.price;
           const card = document.createElement('div'); card.className = 'card';
           card.innerHTML = `
             <div class="card-info">
               <div class="card-title">${it.name}</div>
-              <div class="card-desc">${it.desc}${jobOk ? '' : ' <span style="color:#f87171;font-weight:800;">（職業不符）</span>'}</div>
+              <div class="card-desc">${it.desc}${jobOk ? '' : ' <span style="color:#fbbf24;font-weight:800;">（非本職・無法穿戴）</span>'}</div>
             </div>
             <button class="action-btn" ${can ? '' : 'disabled'}>購買<br><span style="font-size:10px">${it.price}z</span></button>
           `;
           card.querySelector('button').addEventListener('click', () => {
             sfx.unlock();
-            if (!canEquipJob(it)) { showToast(`職業不符（限：${jobLabel(it.jobs)}）`); return; }
             if (state.gold < it.price) return;
             if (!Array.isArray(state.gearBag)) state.gearBag = [];
             if (state.gearBag.length >= getEquipCap()) { showToast(`⚠️ 裝備背包已滿（${getEquipCap()}格），請先賣出或擴充！`); return; }
@@ -4758,18 +4757,17 @@
       } else if (cat === 'armor') {
         RO_SHOP.armor.forEach(it => {
           const jobOk = canEquipJob(it);
-          const can = state.gold >= it.price && jobOk;
+          const can = state.gold >= it.price;
           const card = document.createElement('div'); card.className = 'card';
           card.innerHTML = `
             <div class="card-info">
               <div class="card-title">${it.name}</div>
-              <div class="card-desc">${it.desc}${jobOk ? '' : ' <span style="color:#f87171;font-weight:800;">（職業不符）</span>'}</div>
+              <div class="card-desc">${it.desc}${jobOk ? '' : ' <span style="color:#fbbf24;font-weight:800;">（非本職・無法穿戴）</span>'}</div>
             </div>
             <button class="action-btn" ${can ? '' : 'disabled'}>購買<br><span style="font-size:10px">${it.price}z</span></button>
           `;
           card.querySelector('button').addEventListener('click', () => {
             sfx.unlock();
-            if (!canEquipJob(it)) { showToast(`職業不符（限：${jobLabel(it.jobs)}）`); return; }
             if (state.gold < it.price) return;
             if (!Array.isArray(state.gearBag)) state.gearBag = [];
             if (state.gearBag.length >= getEquipCap()) { showToast(`⚠️ 裝備背包已滿（${getEquipCap()}格），請先賣出或擴充！`); return; }
@@ -5947,7 +5945,7 @@
   window.addEventListener('beforeunload', () => saveState(true));
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = '2026-12-28-v46';
+  const GAME_VER = '2026-12-28-v47';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
