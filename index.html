@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-29-v81">
+<meta name="game-version" content="2026-12-29-v89">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -1421,7 +1421,7 @@
     // 鎧甲 (4)
     '果凍史萊姆卡片': { slot: 'armor',   desc: 'LUK+2, 完全迴避+1', luk: 2, pd: 1 },
     '夜翼女巫卡片':   { slot: 'armor',   desc: '鎧甲轉暗屬性（暗／不死減傷25%）', shadowArmor: true },
-    '黑曜祭司卡片':   { slot: 'armor',   desc: '鎧甲轉不死屬性, INT+1, DEF+1', int: 1, def: 1, undeadArmor: true },
+    '黑曜祭司卡片':   { slot: 'armor',   desc: '鎧甲轉不死屬性（暗／不死減傷25%）, INT+1, DEF+1', int: 1, def: 1, undeadArmor: true },
     '聖翼史萊姆卡片': { slot: 'armor',   desc: '鎧甲轉聖屬性（全屬性減傷15%）', holyArmor: true },
     // 披肩 (3)
     '蠻荒屍兵卡片':   { slot: 'garment', desc: '不死抗性+30%, 迴避+5', undeadRes: 0.30, flee: 5 },
@@ -1437,7 +1437,7 @@
     '月影狐姬卡片':   { slot: 'headTop', desc: 'INT+3, 迴避+10', int: 3, flee: 10 },
     '蒼淵古龍卡片':   { slot: 'headTop', desc: 'DEX+3, 命中+15', dex: 3, hit: 15 },
     // 飾品 (4)
-    '冥沙法老卡片':   { slot: 'acc',     desc: '復活時 HP/SP 全滿', fullRevive: true },
+    '冥沙法老卡片':   { slot: 'acc',     desc: '復活 HP/SP 全滿且免扣經驗', fullRevive: true },
     '星光幼蛙卡片':   { slot: 'acc',     desc: 'ATK+6, STR+2', atk: 6, str: 2 },
     '疾風羽鳥卡片':   { slot: 'acc',     desc: 'AGI+2, 迴避+6, 暴擊+2', agi: 2, flee: 6, crit: 2 },
     '秘法星靈卡片':   { slot: 'acc',     desc: 'INT+2, 命中+10', int: 2, hit: 10 },
@@ -1476,8 +1476,53 @@
     '創世龍帝卡片':   { slot: 'headTop', desc: 'ATK+28, STR+4, VIT+4', atk: 28, str: 4, vit: 4 },
     '赤紅寶石卡片':   { slot: 'acc',     desc: 'ATK+16, STR+3, 最大HP+100', atk: 16, str: 3, hp: 100 },
     '霜月之淚卡片':   { slot: 'acc',     desc: 'INT+4, 暴擊+3, 迴避+10', int: 4, crit: 3, flee: 10 },
-    '星辰奇蹟卡片':   { slot: 'acc',     desc: 'ATK+20, 暴擊+4, LUK+4', atk: 20, crit: 4, luk: 4 }
+    '星辰奇蹟卡片':   { slot: 'acc',     desc: 'ATK+20, 暴擊+4, LUK+4', atk: 20, crit: 4, luk: 4 },
+    // Craft-exclusive God Cards (7 slots, never drop from mobs)
+    '星穹滅世神卡':   { slot: 'weapon',  isGodCard: true, desc: '【神卡】ATK+60, 暴擊+8, STR+6, DEX+6, 普攻回SP 5%, 吸血 0.5%', atk: 60, crit: 8, str: 6, dex: 6, spLeechPct: 0.05, hpLeechPct: 0.005 },
+    '永恆蒼穹神卡':   { slot: 'shield',  isGodCard: true, desc: '【神卡】DEF+14, 最大HP+600, VIT+6, 完迴+5', def: 14, hp: 600, vit: 6, pd: 5 },
+    '創世聖輝神卡':   { slot: 'armor',   isGodCard: true, desc: '【神卡】最大HP+750, ATK+25, DEF+10, 聖屬性減傷15%', hp: 750, atk: 25, def: 10, holyArmor: true },
+    '太初星翼神卡':   { slot: 'garment', isGodCard: true, desc: '【神卡】迴避+32, 完迴+6, DEF+8, 最大HP+380', flee: 32, pd: 6, def: 8, hp: 380 },
+    '時空主宰神卡':   { slot: 'shoes',   isGodCard: true, desc: '【神卡】最大HP+520, AGI+6, DEX+6, HP回復+35%', hp: 520, agi: 6, dex: 6, hpRegenMult: 0.35 },
+    '星帝王冠神卡':   { slot: 'headTop', isGodCard: true, desc: '【神卡】ATK+45, STR+6, INT+6, VIT+6, 命中+25', atk: 45, str: 6, int: 6, vit: 6, hit: 25 },
+    '奇蹟之源神卡':   { slot: 'acc',     isGodCard: true, desc: '【神卡】ATK+35, 暴擊+7, LUK+6, 復活HP/SP全滿且免扣經驗', atk: 35, crit: 7, luk: 6, fullRevive: true },
+    // 頭中 / 頭下 general cards (+6 -> 66 normal)
+    '靈眼貓妖卡片':   { slot: 'headMid', desc: 'INT+2, 命中+12, 暴擊+2', int: 2, hit: 12, crit: 2 },
+    '秘紋妖精卡片':   { slot: 'headMid', desc: 'DEX+3, 迴避+10, ATK+8', dex: 3, flee: 10, atk: 8 },
+    '暗影監控卡片':   { slot: 'headMid', desc: 'ATK+14, 命中+18, STR+2', atk: 14, hit: 18, str: 2 },
+    '晨露草精卡片':   { slot: 'headLow', desc: 'VIT+2, 最大HP+160, DEF+2', vit: 2, hp: 160, def: 2 },
+    '疾風口哨卡片':   { slot: 'headLow', desc: 'AGI+3, 迴避+12, 暴擊+2', agi: 3, flee: 12, crit: 2 },
+    '星語假面卡片':   { slot: 'headLow', desc: 'ATK+12, LUK+3, 最大HP+120', atk: 12, luk: 3, hp: 120 },
+    // 頭中 / 頭下 God Cards (+2 -> 9 god cards, 75 total)
+    '虛空神瞳神卡':   { slot: 'headMid', isGodCard: true, desc: '【神卡】ATK+40, DEX+6, INT+6, 命中+28, 暴擊+6', atk: 40, dex: 6, int: 6, hit: 28, crit: 6 },
+    '星穹龍息神卡':   { slot: 'headLow', isGodCard: true, desc: '【神卡】ATK+38, VIT+6, AGI+6, 最大HP+480, DEF+6', atk: 38, vit: 6, agi: 6, hp: 480, def: 6 },
+    // Tier 2: 高階卡 (+9 across all 9 slots, craft 5 normal -> 75% success)
+    '高階星鋒武器卡': { slot: 'weapon',  cardTier: 'high', desc: '【高階】ATK+36, 暴擊+4, STR+3, 普攻回SP 3%', atk: 36, crit: 4, str: 3, spLeechPct: 0.03 },
+    '高階磐石盾牌卡': { slot: 'shield',  cardTier: 'high', desc: '【高階】DEF+8, 最大HP+340, VIT+3', def: 8, hp: 340, vit: 3 },
+    '高階聖紋鎧甲卡': { slot: 'armor',   cardTier: 'high', desc: '【高階】最大HP+420, ATK+12, DEF+5', hp: 420, atk: 12, def: 5 },
+    '高階流雲披肩卡': { slot: 'garment', cardTier: 'high', desc: '【高階】迴避+20, 完迴+3, DEF+4', flee: 20, pd: 3, def: 4 },
+    '高階疾電戰靴卡': { slot: 'shoes',   cardTier: 'high', desc: '【高階】最大HP+300, AGI+3, 迴避+12', hp: 300, agi: 3, flee: 12 },
+    '高階王座頭冠卡': { slot: 'headTop', cardTier: 'high', desc: '【高階】ATK+24, STR+3, INT+3, 命中+14', atk: 24, str: 3, int: 3, hit: 14 },
+    '高階靈眸眼飾卡': { slot: 'headMid', cardTier: 'high', desc: '【高階】ATK+20, DEX+3, 命中+16, 暴擊+3', atk: 20, dex: 3, hit: 16, crit: 3 },
+    '高階龍吟面飾卡': { slot: 'headLow', cardTier: 'high', desc: '【高階】ATK+18, VIT+3, 最大HP+260', atk: 18, vit: 3, hp: 260 },
+    '高階星輝飾品卡': { slot: 'acc',     cardTier: 'high', desc: '【高階】ATK+18, 暴擊+4, LUK+3', atk: 18, crit: 4, luk: 3 },
+    // Tier 3: 超卡 (+9 across all 9 slots, craft 5 high -> 50% success)
+    '超能滅星武器卡': { slot: 'weapon',  cardTier: 'super', desc: '【超卡】ATK+48, 暴擊+6, STR+4, DEX+4, 普攻回SP 4%', atk: 48, crit: 6, str: 4, dex: 4, spLeechPct: 0.04 },
+    '超能穹壁盾牌卡': { slot: 'shield',  cardTier: 'super', desc: '【超卡】DEF+11, 最大HP+480, VIT+4, 完迴+3', def: 11, hp: 480, vit: 4, pd: 3 },
+    '超能光耀鎧甲卡': { slot: 'armor',   cardTier: 'super', desc: '【超卡】最大HP+580, ATK+18, DEF+8', hp: 580, atk: 18, def: 8 },
+    '超能幻翼披肩卡': { slot: 'garment', cardTier: 'super', desc: '【超卡】迴避+26, 完迴+4, DEF+6, 最大HP+260', flee: 26, pd: 4, def: 6, hp: 260 },
+    '超能瞬步戰靴卡': { slot: 'shoes',   cardTier: 'super', desc: '【超卡】最大HP+420, AGI+5, DEX+4, HP回復+20%', hp: 420, agi: 5, dex: 4, hpRegenMult: 0.20 },
+    '超能帝璽頭冠卡': { slot: 'headTop', cardTier: 'super', desc: '【超卡】ATK+34, STR+4, INT+4, VIT+4, 命中+20', atk: 34, str: 4, int: 4, vit: 4, hit: 20 },
+    '超能神視眼飾卡': { slot: 'headMid', cardTier: 'super', desc: '【超卡】ATK+30, DEX+4, INT+4, 命中+22, 暴擊+4', atk: 30, dex: 4, int: 4, hit: 22, crit: 4 },
+    '超能星息面飾卡': { slot: 'headLow', cardTier: 'super', desc: '【超卡】ATK+28, VIT+4, AGI+4, 最大HP+360, DEF+4', atk: 28, vit: 4, agi: 4, hp: 360, def: 4 },
+    '超能奇點飾品卡': { slot: 'acc',     cardTier: 'super', desc: '【超卡】ATK+26, 暴擊+5, LUK+4, 命中+15', atk: 26, crit: 5, luk: 4, hit: 15 }
   };
+  const getCardTier = (cn) => {
+    const cd = RO_CARDS[cn];
+    if (!cd) return 'normal';
+    if (cd.isGodCard) return 'god';
+    return cd.cardTier || 'normal';
+  };
+  const GOD_CARD_NAMES = new Set(Object.keys(RO_CARDS).filter(k => RO_CARDS[k].isGodCard));
 
 
 
@@ -2385,13 +2430,21 @@
   function getCodexBonus() {
     ensureCodex();
     const cardN = state.codexCards.length;
+    let pct = 0, godCardN = 0;
+    state.codexCards.forEach(c => {
+      const t = getCardTier(c);
+      if (t === 'god') { pct += 6; godCardN++; }
+      else if (t === 'super') pct += 5;
+      else if (t === 'high') pct += 4;
+      else pct += 3;
+    });
     const gearN = state.codexGear.length;
     return {
-      cardN, gearN,
-      atkPct: cardN * 3,
-      hpPct: cardN * 3,
-      atkMult: 1 + cardN * 0.03,   // +3% ATK per unique card
-      hpMult: 1 + cardN * 0.03,    // +3% Max HP per unique card
+      cardN, godCardN, gearN,
+      atkPct: pct,
+      hpPct: pct,
+      atkMult: 1 + pct / 100,      // +3% normal / +4% high / +5% super / +6% god
+      hpMult: 1 + pct / 100,
       allStat: gearN               // +1 All Stats per unique gear piece
     };
   }
@@ -2757,6 +2810,14 @@
     const baseName = String(it.name).replace(/\s*\[\d+\]/, '').trim();
     return MYTHIC_SET_NAMES.has(baseName);
   }
+  function refundGearCards(it) {
+    if (!it || !Array.isArray(it.cards) || it.cards.length === 0) return 0;
+    if (!Array.isArray(state.cards)) state.cards = [];
+    const n = it.cards.length;
+    it.cards.forEach(cn => { if (cn) state.cards.push(cn); });
+    it.cards = [];
+    return n;
+  }
   function isSafeToQuickSell(it) {
     if (!it) return false;
     if ((it.refine || 0) > 0) return false;
@@ -2839,7 +2900,7 @@
     const setCritMult = mythicCount >= 4 ? 0.20 : 0;
     const setDef = mythicCount >= 6 ? 10 : 0;
     let cStr = 0, cAgi = 0, cDex = 0, cAtk = 0, cLuk = 0, cVit = 0, cInt = 0, cHp = 0, cDef = 0, cHit = 0, cFlee = 0, cCrit = 0, cPd = 0;
-    let cHpRegen = 0, cUndeadRes = 0, cShadowArmor = false, cHolyArmor = false, cSpLeech = false, cMeteorProc = false;
+    let cHpRegen = 0, cUndeadRes = 0, cShadowArmor = false, cUndeadArmor = false, cHolyArmor = false, cSpLeech = false, cSpLeechPct = 0, cHpLeechPct = 0, cMeteorProc = false, cFullRevive = false;
     const allCardNames = [];
     slots10.forEach(skName => {
       const gi = state.gear[skName];
@@ -2854,8 +2915,12 @@
         cFlee += cd.flee || 0; cCrit += cd.crit || 0; cPd += cd.pd || 0;
         cHpRegen += cd.hpRegenMult || 0; cUndeadRes += cd.undeadRes || 0;
         if (cd.shadowArmor) cShadowArmor = true;
+        if (cd.undeadArmor) cUndeadArmor = true;
+        if (cd.fullRevive) cFullRevive = true;
         if (cd.holyArmor) cHolyArmor = true;
         if (cd.spLeech) cSpLeech = true;
+        cSpLeechPct += cd.spLeechPct || 0;
+        cHpLeechPct += cd.hpLeechPct || 0;
         if (cd.meteorProc) cMeteorProc = true;
       });
     });
@@ -2930,7 +2995,7 @@
     const _res = {
       atk, physAtk: Math.floor(physRaw), matk: Math.floor(matkRaw),
       maxHp, maxSp, spRegen, potionMult, hit, flee, perfectDodge,
-      def, mdef, maxWeight, castRed, aspdMult, critRate, critMult, jb, moveSpeedMult, rangeBonus, cHpRegen, cUndeadRes, cShadowArmor, cHolyArmor, cSpLeech, cMeteorProc, totalCards: allCardNames.length, mythicCount, titleBonus: _tb, cxAtkPct: (cx.atkPct !== undefined ? cx.atkPct : cx.cardN * 3), cxHpPct: (cx.hpPct !== undefined ? cx.hpPct : cx.cardN * 3), cxAllStat: cx.allStat, extraAllStat: allB
+      def, mdef, maxWeight, castRed, aspdMult, critRate, critMult, jb, moveSpeedMult, rangeBonus, cHpRegen, cUndeadRes, cShadowArmor, cUndeadArmor, cHolyArmor, cSpLeech, cSpLeechPct, cHpLeechPct, cMeteorProc, cFullRevive, totalCards: allCardNames.length, mythicCount, titleBonus: _tb, cxAtkPct: (cx.atkPct !== undefined ? cx.atkPct : cx.cardN * 3), cxHpPct: (cx.hpPct !== undefined ? cx.hpPct : cx.cardN * 3), cxAllStat: cx.allStat, extraAllStat: allB
     };
     _statsCache = _res; _statsCacheTs = _now; _statsCacheKey = _key;
     return _res;
@@ -3095,6 +3160,7 @@
       dmg = Math.max(1, Math.min(capDmg, Math.floor(dmg * 0.22)));
     }
     e.hp -= dmg;
+    if ((stats.cHpLeechPct || 0) > 0 && dmg > 0 && hero.hp > 0) { const _hpGain = Math.max(1, Math.floor(dmg * stats.cHpLeechPct)); hero.hp = Math.min(hero.maxHp, hero.hp + _hpGain); }
     e.aggroed = true;
     e.hitFlash = 0.16;
     e.squash = isCrit ? 0.32 : 0.20;
@@ -3158,12 +3224,12 @@
       }
     });
     if (e.isBoss) { state.phracon = (state.phracon || 0) + 2; state.elunium = (state.elunium || 0) + 1; }
-    const _cardDropRate = e.isBoss ? 0.08 : 0.008; // 8% Boss / 0.8% Mob (codex-collectible rate)
+    const _cardDropRate = e.isBoss ? 0.03 : 0.002; // 3% Boss / 0.2% Mob
     if (Math.random() < _cardDropRate) {
       if (!Array.isArray(state.cards)) state.cards = [];
       if (!Array.isArray(state.codexCards)) state.codexCards = [];
       const sigName = `${(e.name || db.name).split(' ')[0]}卡片`;
-      const allKeys = Object.keys(RO_CARDS);
+      const allKeys = Object.keys(RO_CARDS).filter(k => getCardTier(k) === 'normal');
       const ownedSet = new Set(state.codexCards);
       const missingKeys = allKeys.filter(k => !ownedSet.has(k));
       let cardName;
@@ -3810,6 +3876,7 @@
       } else if (hero.atkTimer <= 0 && dist <= job.range + stats.rangeBonus + 18) {
         hero.atkTimer = 1.60 / stats.aspdMult;
         if (stats.cSpLeech && Math.random() < 0.10) { hero.sp = Math.min(hero.maxSp, hero.sp + 6); addFloater(hero.x, hero.y - 38, '+6 SP', false, '#7dd3fc'); }
+        if ((stats.cSpLeechPct || 0) > 0) { const _spGain = Math.max(1, Math.floor(hero.maxSp * stats.cSpLeechPct)); hero.sp = Math.min(hero.maxSp, hero.sp + _spGain); }
         hero.attackDur = 0.34; hero.attackAnim = 0.34; hero.attackType = 'normal';
         const dxN = target.x - hero.x, dyN = target.y - hero.y, dN = Math.hypot(dxN, dyN) || 1;
         if (job.id === 'sword') {
@@ -3930,7 +3997,7 @@
             addFloater(hero.x, hero.y - 32, 'BLOCK', false, '#d8b4fe');
           } else {
             const endRed = hero.endureTimer > 0 ? 0.72 : 1.0;
-            const elemRes = (e.elem === '不死' || e.elem === '暗') ? (1 - Math.min(0.5, (stats.cUndeadRes || 0) + (stats.cShadowArmor ? 0.25 : 0))) : 1.0;
+            const elemRes = (e.elem === '不死' || e.elem === '暗') ? (1 - Math.min(0.5, (stats.cUndeadRes || 0) + ((stats.cShadowArmor || stats.cUndeadArmor) ? 0.25 : 0))) : 1.0;
             const holyRes = stats.cHolyArmor ? 0.85 : 1.0;
             const mitigated = Math.max(1, Math.floor((e.atk - stats.def * 0.7) * endRed * elemRes * holyRes));
             if (stats.cMeteorProc && Math.random() < 0.10) {
@@ -3943,8 +4010,8 @@
           }
           if (hero.hp <= 0) {
             hero.hp = hero.maxHp; hero.sp = hero.maxSp;
-            const bLoss = Math.floor(state.expNeed * 0.01);
-            const jLoss = Math.floor(state.jobExpNeed * 0.01);
+            const bLoss = stats.cFullRevive ? 0 : Math.floor(state.expNeed * 0.01);
+            const jLoss = stats.cFullRevive ? 0 : Math.floor(state.jobExpNeed * 0.01);
             state.exp = Math.max(0, state.exp - bLoss);
             state.jobExp = Math.max(0, state.jobExp - jLoss);
             _towerNextTimer = 0; state.mapIdx = 0; activeBoss = null; enemies = [];
@@ -4898,8 +4965,9 @@
                   sfx.enhance(true); showToast(`✨ 精煉成功！+${it.refine} ${it.name}`);
                 } else {
                   const brokenName = it.name;
+                  const _rc = refundGearCards(it);
                   state.gearBag.splice(idx, 1);
-                  showToast(`💥 精煉失敗！背包的 ${brokenName} 已爆裝消失！`);
+                  showToast(`💥 精煉失敗！背包的 ${brokenName} 已爆裝消失！${_rc ? `（已退回 ${_rc} 張卡片）` : ''}`);
                   sfx.enhance(false);
                 }
                 saveState(); updateHud(); renderDrawer('gear');
@@ -4933,8 +5001,9 @@
               sfx.enhance(true); showToast(`✨ 精煉成功！+${g.refine} ${g.name}`);
             } else {
               const brokenName = g.name;
+              const _rc = refundGearCards(g);
               state.gear[cfg.slot] = { name: '無', lv: 1, refine: 0, baseAtk: 0, baseHp: 0, baseDef: 0, slots: 0, cards: [] };
-              showToast(`💥 精煉失敗！${brokenName} 已爆裝消失！`);
+              showToast(`💥 精煉失敗！${brokenName} 已爆裝消失！${_rc ? `（已退回 ${_rc} 張卡片）` : ''}`);
               sfx.enhance(false);
             }
             saveState(); updateHud(); renderDrawer('gear');
@@ -4948,8 +5017,8 @@
       swTitle.textContent = '🔨 裝備擴洞工坊（最高 4 洞・失敗不爆裝）';
       body.appendChild(swTitle);
       const swCfg = [
-        ['weapon', '武器'], ['headTop', '頭上'], ['armor', '鎧甲'], ['shield', '盾牌'],
-        ['garment', '披肩'], ['shoes', '鞋子'], ['acc1', '飾品1'], ['acc2', '飾品2']
+        ['weapon', '武器'], ['headTop', '頭上'], ['headMid', '頭中'], ['headLow', '頭下'],
+        ['armor', '鎧甲'], ['shield', '盾牌'], ['garment', '披肩'], ['shoes', '鞋子'], ['acc1', '飾品1'], ['acc2', '飾品2']
       ];
       swCfg.forEach(([sk, sl]) => {
         const g = state.gear[sk];
@@ -5342,9 +5411,10 @@
               return;
             }
             const doSell = () => {
+              const _rc = refundGearCards(it);
               state.gold += getEquipSellPrice(it); state.gearBag.splice(idx, 1);
               window._selGearIdx = Math.max(0, Math.min(idx, state.gearBag.length - 1));
-              sfx.coin(); showToast(`已賣出 ${it.name}`); saveState(); updateHud(); renderDrawer('bag');
+              sfx.coin(); showToast(`已賣出 ${it.name}${_rc ? `（已退回 ${_rc} 張卡片）` : ''}`); saveState(); updateHud(); renderDrawer('bag');
             };
             if (isMythicGear(it)) {
               openConfirmModal('⚠️ 確定賣出神裝？', `確定要出售神裝【${it.name}】嗎？\n可獲得 ${fmt(getEquipSellPrice(it))} 星幣`, doSell);
@@ -5360,8 +5430,17 @@
         const matCard = document.createElement('div'); matCard.className = 'card';
         matCard.innerHTML = `<div class="card-info"><div class="card-title">礦石與戰利品</div><div class="card-desc">強化金屬 ×${state.phracon || 0}｜星輝鋁礦 ×${state.elunium || 0}<br>${lKeys.length ? lKeys.map(k => `${RO_LOOT[k].name} ×${loot[k]}`).join('、') : '目前無戰利品'}</div></div>`;
         body.appendChild(matCard);
+        const _cArr = Array.isArray(state.cards) ? state.cards : [];
+        const _normCardCnt = _cArr.filter(cn => RO_CARDS[cn] && getCardTier(cn) === 'normal').length;
+        const _highCardCnt = _cArr.filter(cn => RO_CARDS[cn] && getCardTier(cn) === 'high').length;
+        const _superCardCnt = _cArr.filter(cn => RO_CARDS[cn] && getCardTier(cn) === 'super').length;
+        const craftEntry = document.createElement('div'); craftEntry.className = 'card';
+        craftEntry.style.borderColor = 'rgba(192,132,252,0.55)';
+        craftEntry.innerHTML = `<div class="card-info"><div class="card-title" style="color:#e9d5ff;">🔮 階級卡片合成（5 合 1）</div><div class="card-desc">一般→高階→超卡→神卡（皆 33%）｜一般:<b>${_normCardCnt}</b> 高階:<b>${_highCardCnt}</b> 超卡:<b>${_superCardCnt}</b></div></div><button class="action-btn" style="background:linear-gradient(135deg,#7e22ce,#a855f7);">合成</button>`;
+        craftEntry.querySelector('button').addEventListener('click', () => { sfx.unlock(); renderDrawer('cardCraft'); });
+        body.appendChild(craftEntry);
         if (Array.isArray(state.cards) && state.cards.length > 0) {
-          const slotLblC = { headTop: '頭上', weapon: '武器', shield: '盾牌', armor: '鎧甲', garment: '披肩', shoes: '鞋子', acc: '飾品' };
+          const slotLblC = { headTop: '頭上', headMid: '頭中', headLow: '頭下', weapon: '武器', shield: '盾牌', armor: '鎧甲', garment: '披肩', shoes: '鞋子', acc: '飾品' };
           const pickBestSlot = (cardSlot) => {
             if (cardSlot !== 'acc') return cardSlot;
             const hasFree = (sk) => {
@@ -5374,19 +5453,51 @@
             if (hasFree('acc2')) return 'acc2';
             return 'acc1';
           };
+          if (!window._cardSlotFilter) window._cardSlotFilter = 'all';
+          const fSlot = window._cardSlotFilter;
+          const slotOrder = ['all','weapon','shield','armor','garment','shoes','headTop','headMid','headLow','acc'];
+          const slotCnts = { all: state.cards.length };
+          state.cards.forEach(cn => {
+            const sk = (RO_CARDS[cn] && RO_CARDS[cn].slot) || 'other';
+            slotCnts[sk] = (slotCnts[sk] || 0) + 1;
+          });
+          const fBar = document.createElement('div');
+          fBar.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;margin:6px 0;';
+          slotOrder.forEach(sk => {
+            const n = slotCnts[sk] || 0;
+            if (sk !== 'all' && n === 0) return;
+            const b = document.createElement('button');
+            b.className = `inv-mini-btn ${fSlot === sk ? 'on' : ''}`;
+            b.textContent = `${sk === 'all' ? '全部' : (slotLblC[sk] || sk)}(${n})`;
+            b.addEventListener('click', () => { sfx.unlock(); window._cardSlotFilter = sk; renderDrawer('bag'); });
+            fBar.appendChild(b);
+          });
+          body.appendChild(fBar);
+
           const cardCounts = {};
           const cardOrder = [];
           state.cards.forEach((cn) => {
+            const sk = (RO_CARDS[cn] && RO_CARDS[cn].slot) || 'other';
+            if (fSlot !== 'all' && sk !== fSlot) return;
             if (!cardCounts[cn]) { cardCounts[cn] = 0; cardOrder.push(cn); }
             cardCounts[cn] += 1;
           });
+          if (cardOrder.length === 0) {
+            const ec = document.createElement('div');
+            ec.style.cssText = 'font-size:11px;color:#9aa7b8;text-align:center;padding:8px;';
+            ec.textContent = '此部位目前沒有卡片。';
+            body.appendChild(ec);
+          }
           cardOrder.forEach((cn) => {
             const cnt = cardCounts[cn];
             const cd = RO_CARDS[cn];
             const sName = cd ? (slotLblC[cd.slot] || cd.slot) : '未知';
             const cc = document.createElement('div'); cc.className = 'card';
             cc.style.cursor = 'pointer';
-            cc.innerHTML = `<div class="card-info"><div class="card-title">🃏 ${cn}${cnt > 1 ? ` <span style="color:#ffd452;font-weight:900;">×${cnt}</span>` : ''} <span style="font-size:10px;color:#7dd3fc;">[限：${sName}]</span></div><div class="card-desc">${cd ? cd.desc : '魔物卡片（點擊自動選擇裝備部位）'}</div></div><button class="action-btn" style="padding:5px 10px;font-size:11px">插卡</button>`;
+            const _ct = getCardTier(cn);
+            const _cIco = _ct === 'god' ? '🌟' : _ct === 'super' ? '🔮' : _ct === 'high' ? '🔹' : '🃏';
+            const _cClr = _ct === 'god' ? 'color:#fde68a;' : _ct === 'super' ? 'color:#e9d5ff;' : _ct === 'high' ? 'color:#7dd3fc;' : '';
+            cc.innerHTML = `<div class="card-info"><div class="card-title" style="${_cClr}">${_cIco} ${cn}${cnt > 1 ? ` <span style="color:#ffd452;font-weight:900;">×${cnt}</span>` : ''} <span style="font-size:10px;color:#7dd3fc;">[限：${sName}]</span></div><div class="card-desc">${cd ? cd.desc : '魔物卡片（點擊自動選擇裝備部位）'}</div></div><button class="action-btn" style="padding:5px 10px;font-size:11px">插卡</button>`;
             const jump = () => {
               sfx.unlock();
               if (!cd) { showToast('此卡片尚未設定部位'); return; }
@@ -5587,6 +5698,98 @@
           });
         }
       }
+    } else if (tab === 'cardCraft') {
+      if (!Array.isArray(state.cards)) state.cards = [];
+      if (!window._craftTier) window._craftTier = 'high';
+      const tier = window._craftTier;
+      const CFG = {
+        high:  { label: '高階卡', icon: '🔹', inTier: 'normal', inLabel: '一般卡', gold: 30000,  elu: 1, rate: 33, codexPct: 4, color: '#7dd3fc', border: 'rgba(125,211,252,0.55)', btnBg: 'linear-gradient(135deg,#0284c7,#38bdf8)' },
+        super: { label: '超卡',   icon: '🔮', inTier: 'high',   inLabel: '高階卡', gold: 100000, elu: 3, rate: 33, codexPct: 5, color: '#e9d5ff', border: 'rgba(192,132,252,0.6)',  btnBg: 'linear-gradient(135deg,#7e22ce,#a855f7)' },
+        god:   { label: '神卡',   icon: '🌟', inTier: 'super',  inLabel: '超卡',   gold: 300000, elu: 6, rate: 33, codexPct: 6, color: '#fde68a', border: 'rgba(251,191,36,0.75)',  btnBg: 'linear-gradient(135deg,#b45309,#f59e0b)' }
+      };
+      const cfg = CFG[tier] || CFG.high;
+      titleEl.textContent = `${cfg.icon} 卡片階級合成｜${cfg.label}`;
+
+      const backBtn = document.createElement('button');
+      backBtn.className = 'action-btn secondary';
+      backBtn.style.cssText = 'width:100%;padding:6px;font-size:11px;margin-bottom:6px;';
+      backBtn.textContent = '← 返回背包道具／卡片頁';
+      backBtn.addEventListener('click', () => { window._bagSubTab = 'item'; renderDrawer('bag'); });
+      body.appendChild(backBtn);
+
+      const tabRow = document.createElement('div');
+      tabRow.style.cssText = 'display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin-bottom:6px;';
+      ['high', 'super', 'god'].forEach(tk => {
+        const tc = CFG[tk];
+        const b = document.createElement('button');
+        b.className = `action-btn ${tier === tk ? '' : 'secondary'}`;
+        b.style.cssText = `padding:6px 2px;font-size:11px;${tier === tk ? `background:${tc.btnBg};color:#fff;` : ''}`;
+        b.textContent = `${tc.icon} ${tc.label} ${tc.rate}%`;
+        b.addEventListener('click', () => { sfx.unlock(); window._craftTier = tk; renderDrawer('cardCraft'); });
+        tabRow.appendChild(b);
+      });
+      body.appendChild(tabRow);
+
+      if (!state.cardCraftPity || typeof state.cardCraftPity !== 'object') state.cardCraftPity = { high: 0, super: 0, god: 0 };
+      const pityCur = Math.min(10, Math.max(0, state.cardCraftPity[tier] || 0));
+      const isPityReady = pityCur >= 10;
+      const effRate = isPityReady ? 100 : cfg.rate;
+      const availCards = state.cards.filter(cn => RO_CARDS[cn] && getCardTier(cn) === cfg.inTier);
+      const infoC = document.createElement('div'); infoC.className = 'card';
+      infoC.innerHTML = `<div class="card-info"><div class="card-title">可用${cfg.inLabel}：<b style="color:${cfg.color};">${availCards.length} / 5</b> 張｜保底：<b style="color:${isPityReady ? '#7dff9b' : '#fde68a'};">${pityCur} / 10</b></div><div class="card-desc">消耗：<b>任意${cfg.inLabel} ×5</b>（優先用重複卡）＋ <b>${fmt(cfg.gold)} 星幣</b> ＋ <b>星輝鋁礦 ×${cfg.elu}</b>（持有 ${state.elunium || 0}）<br>本次成功率：<b style="color:${effRate >= 100 ? '#7dff9b' : effRate >= 70 ? '#7dff9b' : effRate >= 50 ? '#fde68a' : '#f87171'};">${isPityReady ? '100%（保底必成！）' : `${cfg.rate}%`}</b>（失敗 10 次保底必成，失敗退回 1 張）｜新卡圖鑑 <b>+${cfg.codexPct}%</b></div></div>`;
+      body.appendChild(infoC);
+
+      const slotLblG = { headTop: '頭上', headMid: '頭中', headLow: '頭下', weapon: '武器', shield: '盾牌', armor: '鎧甲', garment: '披肩', shoes: '鞋子', acc: '飾品' };
+      const targetKeys = Object.keys(RO_CARDS).filter(k => getCardTier(k) === tier);
+      targetKeys.forEach(gk => {
+        const gd = RO_CARDS[gk];
+        const owned = state.cards.filter(c => c === gk).length;
+        const canCraft = availCards.length >= 5 && (state.gold || 0) >= cfg.gold && (state.elunium || 0) >= cfg.elu;
+        const c = document.createElement('div'); c.className = 'card';
+        c.style.borderColor = cfg.border;
+        c.innerHTML = `<div class="card-info"><div class="card-title" style="color:${cfg.color};">${cfg.icon} ${gk} <span style="font-size:10px;color:#7dd3fc;">[${slotLblG[gd.slot] || gd.slot}]</span>${owned ? ` <span style="color:#ffd452;font-size:10px;">持有×${owned}</span>` : ''}</div><div class="card-desc">${gd.desc}</div></div><button class="action-btn" style="padding:6px 10px;font-size:11px;background:${cfg.btnBg};color:#fff;" ${canCraft ? '' : 'disabled'}>合成</button>`;
+        c.querySelector('button').addEventListener('click', () => {
+          sfx.unlock();
+          if (!Array.isArray(state.cards)) state.cards = [];
+          const curAvail = state.cards.filter(cn => RO_CARDS[cn] && getCardTier(cn) === cfg.inTier);
+          if (curAvail.length < 5 || (state.gold || 0) < cfg.gold || (state.elunium || 0) < cfg.elu) {
+            showToast(`材料不足（需${cfg.inLabel} 5 張、${fmt(cfg.gold)} 星幣、星輝鋁礦 ×${cfg.elu}）`);
+            return;
+          }
+          openConfirmModal(`${cfg.icon} 合成${cfg.label}（成功率 ${isPityReady ? '100% 保底' : cfg.rate + '%'}）`, `消耗 5 張${cfg.inLabel}＋${fmt(cfg.gold)} 星幣＋鋁礦 ×${cfg.elu}\n目標：【${gk}】\n※ 失敗將損失 4 張材料（退回 1 張${cfg.inLabel}）`, () => {
+            if (typeof ensureCodex === 'function') ensureCodex();
+            const counts = {};
+            state.cards.forEach(cn => { if (RO_CARDS[cn] && getCardTier(cn) === cfg.inTier) counts[cn] = (counts[cn] || 0) + 1; });
+            const idxs = state.cards.map((cn, idx) => ({ cn, idx })).filter(x => RO_CARDS[x.cn] && getCardTier(x.cn) === cfg.inTier);
+            idxs.sort((a, b) => (counts[b.cn] || 0) - (counts[a.cn] || 0));
+            const picked = idxs.slice(0, 5);
+            if (picked.length < 5) { showToast(`${cfg.inLabel}不足 5 張`); return; }
+            const _curP = Math.min(10, Math.max(0, (state.cardCraftPity && state.cardCraftPity[tier]) || 0));
+            const _pityHit = _curP >= 10;
+            const okRoll = _pityHit || (Math.random() * 100 < cfg.rate);
+            const consumeSlice = okRoll ? picked : picked.slice(0, 4); // keep 1 on failure!
+            const remSet = new Set(consumeSlice.map(x => x.idx));
+            state.cards = state.cards.filter((_, idx) => !remSet.has(idx));
+            state.gold -= cfg.gold;
+            state.elunium -= cfg.elu;
+            if (!state.cardCraftPity || typeof state.cardCraftPity !== 'object') state.cardCraftPity = { high: 0, super: 0, god: 0 };
+            if (okRoll) {
+              state.cardCraftPity[tier] = 0;
+              state.cards.push(gk);
+              if (!Array.isArray(state.codexCards)) state.codexCards = [];
+              if (!state.codexCards.includes(gk)) state.codexCards.push(gk);
+              sfx.levelup();
+              showToast(`${cfg.icon} ${_pityHit ? '保底必成！' : '合成成功！'}獲得【${gk}】！`);
+            } else {
+              state.cardCraftPity[tier] = Math.min(10, _curP + 1);
+              sfx.enhance(false);
+              showToast(`💨 合成失敗（保底進度 ${state.cardCraftPity[tier]}/10），退回 1 張${cfg.inLabel}！`);
+            }
+            saveState(); updateHud(); renderDrawer('cardCraft');
+          });
+        });
+        body.appendChild(c);
+      });
     } else if (tab === 'map') {
       ensureDaily();
       const curM = MAPS[state.mapIdx];
@@ -6690,6 +6893,10 @@
         ['concPot','awakPot','exp5Base','exp5Job','flyWing','bWing'].forEach(k => { state.itemInv[k] = Math.max(state.itemInv[k] || 0, 99); });
         if (!Array.isArray(state.gearBag)) state.gearBag = [];
         const hasAnyGenesis = state.gearBag.some(g => g && g.name === '創世破界劍');
+        if (!Array.isArray(state.cards)) state.cards = [];
+        if (state.cards.length < 10) {
+          ['青苔幼蟲卡片','青苔幼蟲卡片','暴走白兔卡片','暴走白兔卡片','果凍史萊姆卡片','果凍史萊姆卡片','殭屍卡片','殭屍卡片','星光幼蛙卡片','星光幼蛙卡片','高階星鋒武器卡','高階星鋒武器卡','高階磐石盾牌卡','高階聖紋鎧甲卡','高階流雲披肩卡','超能滅星武器卡','超能穹壁盾牌卡','超能光耀鎧甲卡','超能幻翼披肩卡','超能瞬步戰靴卡'].forEach(c => state.cards.push(c));
+        }
         if (!hasAnyGenesis) {
           ['genesisBlade','genesisStaff','genesisBow','genesisCrown','genesisArmor','genesisSignet'].forEach(k => {
             const t = RO_EQUIP_DB[k];
@@ -6884,13 +7091,14 @@
           saveState(); updateHud(); renderDrawer('bag'); reopen();
         } else if (refLv >= refSafe) {
           const bName = it.name;
+          const _rc = refundGearCards(it);
           if (isEquipped) {
             state.gear[eqSlotOverride] = { name: '無', lv: 1, refine: 0, baseAtk: 0, baseHp: 0, baseDef: 0, slots: 0, cards: [] };
           } else {
             state.gearBag.splice(idx, 1);
             window._selGearIdx = Math.max(0, Math.min(idx, state.gearBag.length - 1));
           }
-          sfx.enhance(false); showToast(`💥 精煉失敗！${bName} 已爆裝消失！`);
+          sfx.enhance(false); showToast(`💥 精煉失敗！${bName} 已爆裝消失！${_rc ? `（已退回 ${_rc} 張卡片）` : ''}`);
           closeEquipPopup(); saveState(); updateHud(); renderDrawer('bag');
         } else {
           sfx.enhance(false); showToast(`💨 精煉失敗（安定值 +${refSafe} 內未損壞）`);
@@ -6973,10 +7181,11 @@
         return;
       }
       const doSell = () => {
+        const _rc = refundGearCards(it);
         state.gold += getEquipSellPrice(it); state.gearBag.splice(idx, 1);
         window._selGearIdx = Math.max(0, Math.min(idx, state.gearBag.length - 1));
         closeEquipPopup();
-        sfx.coin(); showToast(`已賣出 ${it.name}`); saveState(); updateHud(); renderDrawer('bag');
+        sfx.coin(); showToast(`已賣出 ${it.name}${_rc ? `（已退回 ${_rc} 張卡片）` : ''}`); saveState(); updateHud(); renderDrawer('bag');
       };
       if (isMythicGear(it)) {
         openConfirmModal('⚠️ 確定賣出神裝？', `確定要出售神裝【${it.name}】嗎？\n可獲得 ${fmt(getEquipSellPrice(it))} 星幣`, doSell);
@@ -7164,7 +7373,7 @@
   window.addEventListener('beforeunload', () => saveState(true));
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = ((document.querySelector('meta[name="game-version"]') || {}).content || '').trim() || '2026-12-29-v81';
+  const GAME_VER = ((document.querySelector('meta[name="game-version"]') || {}).content || '').trim() || '2026-12-29-v89';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
