@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-29-v97">
+<meta name="game-version" content="2026-12-29-v98">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -5472,8 +5472,18 @@
       } else {
         const loot = state.loot || {};
         const lKeys = Object.keys(loot).filter(k => loot[k] > 0 && RO_LOOT[k]);
+        const lootSellTotal = lKeys.reduce((sum, k) => sum + loot[k] * RO_LOOT[k].sell, 0);
         const matCard = document.createElement('div'); matCard.className = 'card';
-        matCard.innerHTML = `<div class="card-info"><div class="card-title">礦石與戰利品</div><div class="card-desc">強化金屬 ×${state.phracon || 0}｜星輝鋁礦 ×${state.elunium || 0}<br>${lKeys.length ? lKeys.map(k => `${RO_LOOT[k].name} ×${loot[k]}`).join('、') : '目前無戰利品'}</div></div>`;
+        matCard.innerHTML = `<div class="card-info"><div class="card-title">礦石與戰利品</div><div class="card-desc">強化金屬 ×${state.phracon || 0}｜星輝鋁礦 ×${state.elunium || 0}<br>${lKeys.length ? lKeys.map(k => `${RO_LOOT[k].name} ×${loot[k]}`).join('、') : '目前無戰利品'}${lootSellTotal > 0 ? `<br>可售總值：<b style="color:#ffd452;">${fmt(lootSellTotal)} 星幣</b>` : ''}</div></div><button class="action-btn" data-act="bag-sell-loot" style="padding:6px 10px;font-size:11px;" ${lootSellTotal > 0 ? '' : 'disabled'}>全賣戰利品</button>`;
+        matCard.querySelector('[data-act="bag-sell-loot"]').addEventListener('click', () => {
+          sfx.unlock();
+          if (lootSellTotal <= 0) return;
+          state.gold = (state.gold || 0) + lootSellTotal;
+          state.loot = {};
+          sfx.coin();
+          showToast(`💰 出售戰利品，獲得 ${fmt(lootSellTotal)} 星幣！`);
+          saveState(); updateHud(); renderDrawer('bag');
+        });
         body.appendChild(matCard);
         const _cArr = Array.isArray(state.cards) ? state.cards : [];
         const _normCardCnt = _cArr.filter(cn => RO_CARDS[cn] && getCardTier(cn) === 'normal').length;
@@ -7428,7 +7438,7 @@
   window.addEventListener('beforeunload', () => saveState(true));
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = ((document.querySelector('meta[name="game-version"]') || {}).content || '').trim() || '2026-12-29-v97';
+  const GAME_VER = ((document.querySelector('meta[name="game-version"]') || {}).content || '').trim() || '2026-12-29-v98';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
