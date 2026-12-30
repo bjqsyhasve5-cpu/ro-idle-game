@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-30-v108">
+<meta name="game-version" content="2026-12-30-v109">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -3798,7 +3798,7 @@
     }
 
     spawnTimer -= dt;
-    const maxMobs = activeBoss ? 10 : 16;
+    const maxMobs = curMap.isExpMap ? 80 : (activeBoss ? 10 : 16);
     if (!_wbActive && !_arenaActive && state.autoBoss && !curMap.isTower && !curMap.isSafe && !curMap.isExpMap && !activeBoss && state.stageKills >= state.stageGoal && gameStarted) {
       spawnEnemy(true); updateHud();
     }
@@ -3814,8 +3814,9 @@
       }
     }
     else if (spawnTimer <= 0 && enemies.length < maxMobs) {
-      spawnEnemy(false);
-      spawnTimer = 0.3 + Math.random() * 0.175;
+      const _batch = curMap.isExpMap ? Math.min(3, maxMobs - enemies.length) : 1;
+      for (let _bi = 0; _bi < _batch; _bi++) spawnEnemy(false);
+      spawnTimer = curMap.isExpMap ? (0.12 + Math.random() * 0.08) : (0.3 + Math.random() * 0.175);
     }
 
     hero.bob += dt * 4.5;
@@ -7672,7 +7673,7 @@
   window.addEventListener('beforeunload', () => saveState(true));
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = ((document.querySelector('meta[name="game-version"]') || {}).content || '').trim() || '2026-12-30-v108';
+  const GAME_VER = ((document.querySelector('meta[name="game-version"]') || {}).content || '').trim() || '2026-12-30-v109';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
