@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-30-v113">
+<meta name="game-version" content="2026-12-30-v114">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -417,10 +417,14 @@
     display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%;
   }
   .hud-quick-row {
-    display: flex; align-items: center; gap: 5px; width: 100%;
+    display: flex; align-items: center; flex-wrap: nowrap; gap: 5px; width: 100%;
+    overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+    pointer-events: auto;
   }
+  .hud-quick-row::-webkit-scrollbar { display: none; }
   .hud-quick-row > button {
-    flex: 1; justify-content: center; text-align: center;
+    flex: 0 0 auto; min-width: 62px; padding: 0 9px !important; white-space: nowrap;
+    justify-content: center; text-align: center;
   }
   .stat-chip {
     background: rgba(15, 20, 28, 0.78);
@@ -887,6 +891,7 @@
           <div class="hud-quick-row">
             <button class="hud-pill-btn bag-btn" id="btnMarketQuick" style="height:24px;padding:0 4px;font-size:10px;pointer-events:auto;" title="星鑽交易所">⚖️ 交易</button>
             <button class="hud-pill-btn shop-btn" id="btnShopQuick" style="height:24px;padding:0 4px;font-size:10px;pointer-events:auto;" title="商店（買賣／星幣）">🏪 商店</button>
+            <button class="hud-pill-btn" id="btnCodexQuick" style="height:24px;padding:0 4px;font-size:10px;background:linear-gradient(135deg,rgba(109,40,217,0.9),rgba(168,85,247,0.85));border-color:rgba(216,180,254,0.65);color:#fff;pointer-events:auto;" title="收集圖鑑">📚 圖鑑</button>
             <button class="hud-pill-btn" id="btnDiaShopQuick" style="height:24px;padding:0 4px;font-size:10px;background:linear-gradient(135deg,rgba(3,105,161,0.94),rgba(14,165,233,0.92));border-color:rgba(125,211,252,0.9);pointer-events:auto;" title="鑽石商店">💎 鑽石</button>
             <button class="hud-pill-btn" id="btnEventsQuick" style="height:24px;padding:0 4px;font-size:10px;background:linear-gradient(135deg,rgba(88,28,135,0.92),rgba(147,51,234,0.9));border-color:rgba(216,180,254,0.85);pointer-events:auto;" title="每日活動・稱號・世界王">🎯 活動</button>
             <button class="hud-pill-btn" id="btnRankQuick" style="height:24px;padding:0 4px;font-size:10px;background:linear-gradient(135deg,rgba(146,64,14,0.92),rgba(202,138,4,0.92));border-color:rgba(253,224,71,0.85);pointer-events:auto;" title="真實玩家排行榜">🏆 排行</button>
@@ -1127,12 +1132,13 @@
   }
   loadAccountShared();
   const PREFS_KEY = 'starbound_ro_prefs_v1';
-  let gamePrefs = { muted: false, hideDmgNumbers: false };
+  let gamePrefs = { muted: false, hideDmgNumbers: false, hideEffects: false };
   try {
     const _pr = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null');
     if (_pr && typeof _pr === 'object') {
       gamePrefs.muted = !!_pr.muted;
       gamePrefs.hideDmgNumbers = !!_pr.hideDmgNumbers;
+      gamePrefs.hideEffects = !!_pr.hideEffects;
     }
   } catch (_) {}
   function saveGamePrefs() {
@@ -3906,6 +3912,7 @@
       hero.afterimages[i].life += dt;
       if (hero.afterimages[i].life >= hero.afterimages[i].maxLife) hero.afterimages.splice(i, 1);
     }
+    if (gamePrefs && gamePrefs.hideEffects) { effects = []; hero.afterimages = []; shakeMag = 0; }
     shakeMag *= Math.pow(0.01, dt);
 
     const job = JOBS[state.job];
@@ -4777,7 +4784,7 @@
 
     const expPct = Math.max(0, Math.min(100, (state.exp / state.expNeed) * 100));
     _setWidth(getEl('expBar'), expPct);
-    _setText(getEl('expText'), `Base ${expPct.toFixed(4)}%`);
+    _setText(getEl('expText'), `Base Lv.${state.lv} (${expPct.toFixed(4)}%)`);
 
     const jobPct = Math.max(0, Math.min(100, (state.jobExp / state.jobExpNeed) * 100));
     _setWidth(getEl('jobBar'), jobPct);
@@ -5386,16 +5393,12 @@
       cxQuick.textContent = `📚 查看收集圖鑑（卡片 ${state.codexCards.length}/${Object.keys(RO_CARDS).length}｜裝備 ${state.codexGear.length}/${Object.keys(RO_EQUIP_DB).length}）`;
       const bagUtilRow = document.createElement('div');
       bagUtilRow.className = 'shop-cat-row';
-      bagUtilRow.style.gridTemplateColumns = 'repeat(2, 1fr)';
-      const bCx = document.createElement('button');
-      bCx.className = 'shop-cat-btn active';
-      bCx.textContent = `📚 圖鑑 (卡${state.codexCards.length}/裝${state.codexGear.length})`;
-      bCx.addEventListener('click', () => { sfx.unlock(); renderDrawer('codex'); });
+      bagUtilRow.style.gridTemplateColumns = '1fr';
       const bId = document.createElement('button');
       bId.className = 'shop-cat-btn' + (offlineReward ? ' active' : '');
       bId.textContent = offlineReward ? '🎁 領取離線收益' : '⏳ 掛機／重置存檔';
       bId.addEventListener('click', () => { sfx.unlock(); renderDrawer('idle'); });
-      bagUtilRow.appendChild(bCx); bagUtilRow.appendChild(bId);
+      bagUtilRow.appendChild(bId);
       body.appendChild(bagUtilRow);
 
       if (bcat === 'item') {
@@ -5927,6 +5930,18 @@
         renderDrawer('settings');
       });
       body.appendChild(dmgCard);
+
+      const fxCard = document.createElement('div'); fxCard.className = 'card';
+      fxCard.innerHTML = `<div class="card-info"><div class="card-title">✨ 戰鬥特效</div><div class="card-desc">關閉後隱藏技能光效、粒子、殘影與震動，大幅省電降溫｜目前：<b style="color:${gamePrefs.hideEffects ? '#f87171' : '#7dff9b'};">${gamePrefs.hideEffects ? '已關閉' : '開啟中'}</b></div></div><button class="action-btn ${gamePrefs.hideEffects ? 'secondary' : ''}" data-act="tog-fx">${gamePrefs.hideEffects ? '開啟' : '關閉'}</button>`;
+      fxCard.querySelector('[data-act="tog-fx"]').addEventListener('click', () => {
+        sfx.unlock();
+        gamePrefs.hideEffects = !gamePrefs.hideEffects;
+        if (gamePrefs.hideEffects) { effects = []; hero.afterimages = []; shakeMag = 0; }
+        saveGamePrefs();
+        showToast(gamePrefs.hideEffects ? '🔋 已關閉全部戰鬥特效（省電模式）' : '✨ 已開啟戰鬥特效');
+        renderDrawer('settings');
+      });
+      body.appendChild(fxCard);
 
       const swCard = document.createElement('div'); swCard.className = 'card';
       swCard.innerHTML = `<div class="card-info"><div class="card-title">👥 切換角色 / 雲端備份</div><div class="card-desc">存檔後回到 3 格角色選單（共用倉庫・圖鑑・鑽石）</div></div><button class="action-btn secondary" data-act="go-slots">切換</button>`;
@@ -7288,6 +7303,7 @@
     if (openTab === 'market') renderDrawer('market');
   });
   document.getElementById('btnShopQuick').addEventListener('click', () => openDrawer('shop'));
+  const _bcq = document.getElementById('btnCodexQuick'); if (_bcq) _bcq.addEventListener('click', () => { sfx.unlock(); openDrawer('codex'); });
   sfx.muted = !!(gamePrefs && gamePrefs.muted);
   document.getElementById('btnMute').addEventListener('click', () => {
     sfx.unlock();
@@ -7720,7 +7736,7 @@
   window.addEventListener('beforeunload', () => saveState(true));
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = ((document.querySelector('meta[name="game-version"]') || {}).content || '').trim() || '2026-12-30-v113';
+  const GAME_VER = ((document.querySelector('meta[name="game-version"]') || {}).content || '').trim() || '2026-12-30-v114';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
