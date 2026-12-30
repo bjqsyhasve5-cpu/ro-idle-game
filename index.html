@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-30-v104">
+<meta name="game-version" content="2026-12-30-v106">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -1110,7 +1110,7 @@
     state.codexGearRefine = rf;
   }
   function pushStateToAccount() {
-    if (!state) return;
+    if (!state || !state.jobLocked) return;
     accountShared.diamonds = Math.max(0, Number(state.diamonds) || 0);
     const cSet = new Set([...(Array.isArray(accountShared.codexCards) ? accountShared.codexCards : []), ...(Array.isArray(state.codexCards) ? state.codexCards : [])]);
     accountShared.codexCards = [...cSet]; state.codexCards = [...cSet];
@@ -1848,7 +1848,7 @@
   }
   function getExpMapSourceMap() {
     const bio = MAPS.find(m => m && m.id === 'biolab');
-    if (bio && (state.maxMapIdx >= 9 || state.reborn)) return bio;
+    if (bio && (state.maxMapIdx >= 10 || state.reborn)) return bio;
     const cap = Math.min(MAPS.length - 1, Math.max(1, state.maxMapIdx || 1));
     for (let i = cap; i >= 1; i--) {
       const m = MAPS[i];
@@ -2392,7 +2392,7 @@
   function loadState() {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return;
+      if (!raw) { syncStateFromAccount(); return; }
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed.lv === 'number' && parsed.jobLocked && JOBS[parsed.job]) {
         state = Object.assign(defaultState(parsed.job, true), parsed);
@@ -3759,7 +3759,6 @@
     const dt = Math.min(0.05, rawDt) * state.speed;
     const stats = getStats();
     hero.maxHp = stats.maxHp; hero.maxSp = stats.maxSp;
-    if (isPreviewEnvironment()) { hero.hp = hero.maxHp; hero.sp = hero.maxSp; }
     if (hero.hp > hero.maxHp) hero.hp = hero.maxHp;
     if (hero.sp > hero.maxSp) hero.sp = hero.maxSp;
 
@@ -6093,7 +6092,7 @@
       MAPS.forEach((m, idx) => {
         const isDungeon = !!(m.isTower || m.isExpMap);
         if (subTab === 'dungeon' ? !isDungeon : isDungeon) return;
-        const unlocked = !!m.isTower || !!m.isExpMap || (m.isEndgame ? (state.maxMapIdx >= 9 || !!state.reborn) : idx <= state.maxMapIdx), current = idx === state.mapIdx;
+        const unlocked = !!m.isTower || !!m.isExpMap || (m.isEndgame ? (state.maxMapIdx >= 10 || !!state.reborn) : idx <= state.maxMapIdx), current = idx === state.mapIdx;
         const expRem = Math.max(0, state.daily.expMapSec || 0);
         const expOut = !!m.isExpMap && expRem <= 0;
         const srcMap = m.isExpMap ? getExpMapSourceMap() : null;
@@ -7151,45 +7150,10 @@
 
   function enterBattle(chosenJob, isNew) {
     if (isNew) {
+      loadAccountShared();
       state = defaultState(chosenJob, true);
-      saveState();
-    }
-    if (isPreviewEnvironment()) {
-      state.maxMapIdx = MAPS.length - 1;
-      if (!state._gmInit) {
-        state._gmInit = true;
-        state.nickname = '[GM]測試員';
-        state.lv = 99;
-        state.expNeed = RO_BASE_EXP[Math.min(RO_BASE_EXP.length - 1, 99)] || 99999998;
-        state.advJob = true;
-        state.reborn = true;
-        state.jobLv = Math.max(state.jobLv || 1, 50);
-        state.jobExpNeed = getJobExpNeed(state.jobLv, true);
-        state.statPoints = Math.max(state.statPoints || 0, 500);
-        state.skillPoints = Math.max(state.skillPoints || 0, 50);
-        state.gold = Math.max(state.gold || 0, 99999999);
-        state.diamonds = Math.max(state.diamonds || 0, 99999);
-        state.phracon = Math.max(state.phracon || 0, 999);
-        state.elunium = Math.max(state.elunium || 0, 999);
-        state.equipCap = 60;
-        state.itemCap = 36;
-        state.potInv = Object.assign({ redPot: 999, oraPot: 999, yelPot: 999, whtPot: 999, bluePot: 999 }, state.potInv || {});
-        ['redPot','oraPot','yelPot','whtPot','bluePot'].forEach(k => { state.potInv[k] = Math.max(state.potInv[k] || 0, 999); });
-        state.itemInv = Object.assign({}, state.itemInv || {});
-        ['concPot','awakPot','exp5Base','exp5Job','flyWing','bWing'].forEach(k => { state.itemInv[k] = Math.max(state.itemInv[k] || 0, 99); });
-        if (!Array.isArray(state.gearBag)) state.gearBag = [];
-        const hasAnyGenesis = state.gearBag.some(g => g && g.name === '創世破界劍');
-        if (!Array.isArray(state.cards)) state.cards = [];
-        if (state.cards.length < 10) {
-          ['青苔幼蟲卡片','青苔幼蟲卡片','暴走白兔卡片','暴走白兔卡片','果凍史萊姆卡片','果凍史萊姆卡片','殭屍卡片','殭屍卡片','星光幼蛙卡片','星光幼蛙卡片','高階星鋒武器卡','高階星鋒武器卡','高階磐石盾牌卡','高階聖紋鎧甲卡','高階流雲披肩卡','超能滅星武器卡','超能穹壁盾牌卡','超能光耀鎧甲卡','超能幻翼披肩卡','超能瞬步戰靴卡'].forEach(c => state.cards.push(c));
-        }
-        if (!hasAnyGenesis) {
-          ['genesisBlade','genesisStaff','genesisBow','genesisCrown','genesisArmor','genesisSignet'].forEach(k => {
-            const t = RO_EQUIP_DB[k];
-            if (t) state.gearBag.unshift({ ...t, slots: 4, quality: 'legend', affixes: [{ key: 'atkPct', label: '攻擊', unit: '%', val: 8 }], lv: 1, refine: 0, cards: [], uid: Date.now() + Math.random() });
-          });
-        }
-      }
+      syncStateFromAccount();
+      saveState(true);
     }
     applyJobChrome();
     document.getElementById('classSelectScreen').classList.add('hidden');
@@ -7236,9 +7200,8 @@
     } catch (_) {}
     updateHud();
     if (_seamlessDone) showToast(`✅ 已無縫更新至 ${GAME_VER}（掛機與 Buff 已接續）`);
-    if (!isPreviewEnvironment() && canRebornNow()) setTimeout(() => maybePromptReborn(), 1200);
-    if (isPreviewEnvironment()) showToast('🛠️ 預覽 GM 模式：全地圖解鎖・Lv.99・不寫入正式服');
-    else if (isNew) showToast(`已鎖定職業：${JOBS[state.job].name}，出發！`);
+    if (canRebornNow()) setTimeout(() => maybePromptReborn(), 1200);
+    if (isNew) showToast(`已鎖定職業：${JOBS[state.job].name}，出發！`);
   }
 
   document.getElementById('btnConfirmClass').addEventListener('click', () => {
@@ -7695,7 +7658,7 @@
   window.addEventListener('beforeunload', () => saveState(true));
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = ((document.querySelector('meta[name="game-version"]') || {}).content || '').trim() || '2026-12-30-v104';
+  const GAME_VER = ((document.querySelector('meta[name="game-version"]') || {}).content || '').trim() || '2026-12-30-v106';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
@@ -7811,6 +7774,7 @@
     state = defaultState('mage', false);
     offlineReward = null;
     loadState();
+    syncStateFromAccount();
     const ov = document.getElementById('charSlotOverlay');
     if (ov) ov.classList.add('hidden');
     if (state.jobLocked) {
