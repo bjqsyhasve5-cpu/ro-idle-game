@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-30-v114">
+<meta name="game-version" content="2026-12-30-v115">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -2591,12 +2591,13 @@
     });
     state.codexCards = [...cSet];
 
-    const gSet = new Set(state.codexGear);
+    const validGearSet = new Set(Object.values(RO_EQUIP_DB).map(d => d.name));
+    const gSet = new Set((state.codexGear || []).filter(nm => validGearSet.has(nm)));
     const trackG = (g) => {
       if (!g || !g.name || g.name === '無') return;
-      gSet.add(g.name);
+      if (validGearSet.has(g.name)) gSet.add(g.name);
       const rf = Math.max(0, g.refine || 0);
-      if (rf > (state.codexGearRefine[g.name] || 0)) state.codexGearRefine[g.name] = rf;
+      if (validGearSet.has(g.name) && rf > (state.codexGearRefine[g.name] || 0)) state.codexGearRefine[g.name] = rf;
     };
     Object.values(state.gear || {}).forEach(trackG);
     (state.gearBag || []).forEach(trackG);
@@ -3912,7 +3913,7 @@
       hero.afterimages[i].life += dt;
       if (hero.afterimages[i].life >= hero.afterimages[i].maxLife) hero.afterimages.splice(i, 1);
     }
-    if (gamePrefs && gamePrefs.hideEffects) { effects = []; hero.afterimages = []; shakeMag = 0; }
+    if (gamePrefs && gamePrefs.hideEffects) { effects = []; coins = []; hero.afterimages = []; shakeMag = 0; hero.hitFlash = 0; hero.auraTimer = 0; }
     shakeMag *= Math.pow(0.01, dt);
 
     const job = JOBS[state.job];
@@ -4338,7 +4339,7 @@
   }
 
   function drawMotes(map, t) {
-    for (const m of motes) {
+    if (!(gamePrefs && gamePrefs.hideEffects)) for (const m of motes) {
       const mx = m.x * W + Math.sin(t * 0.9 + m.phase) * 14;
       const my = ((m.y - t * m.vy) % 1 + 1) % 1 * H;
       ctx.fillStyle = map.id === 'meadow'
@@ -4440,7 +4441,7 @@
     }
     const activeImg = IMGS[activeKey] || IMGS[job.sprite];
 
-    for (const ag of hero.afterimages) {
+    if (!(gamePrefs && gamePrefs.hideEffects)) for (const ag of hero.afterimages) {
       const al = (1 - ag.life / ag.maxLife) * 0.42;
       drawSprite(IMGS[job.id === 'sword' ? 's_sword_f1' : (job.sprite + '_run')] || IMGS[job.sprite], ag.x, ag.y + 3, 58, ag.facing, 0.1, 1, 1, ag.facing * 0.08, al);
     }
@@ -4571,6 +4572,7 @@
   }
 
   function drawEffects() {
+    if (gamePrefs && gamePrefs.hideEffects) return;
     for (const ef of effects) {
       const p = ef.life / ef.maxLife, a = 1 - p;
       ctx.save();
@@ -4677,7 +4679,7 @@
 
 
 
-    for (const c of coins) {
+    if (!(gamePrefs && gamePrefs.hideEffects)) for (const c of coins) {
       ctx.fillStyle = '#ffd452'; ctx.strokeStyle = '#6e470b'; ctx.lineWidth = 1.4;
       ctx.beginPath(); ctx.arc(c.x, c.y, 4.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
@@ -4692,7 +4694,7 @@
     list.sort((a, b) => a.y - b.y);
     for (const item of list) item.fn();
 
-    for (const p of projectiles) {
+    if (!(gamePrefs && gamePrefs.hideEffects)) for (const p of projectiles) {
       if (p.delay > 0) continue;
       ctx.save();
       if (p.type === 'soul') {
@@ -5373,7 +5375,7 @@
       if (!state.itemInv) state.itemInv = { concPot: 0, awakPot: 0, flyWing: 0, bWing: 0 };
       if (!Array.isArray(state.gearBag)) state.gearBag = [];
       ensureCodex();
-      titleEl.textContent = `🎒 背包（圖鑑 卡${state.codexCards.length}/${Object.keys(RO_CARDS).length}｜裝${state.codexGear.length}/${Object.keys(RO_EQUIP_DB).length}）`;
+      titleEl.textContent = '🎒 背包與裝備';
 
       const tabRow = document.createElement('div');
       tabRow.className = 'shop-cat-row';
@@ -5387,10 +5389,6 @@
       });
       body.appendChild(tabRow);
 
-      const cxQuick = document.createElement('button');
-      cxQuick.className = 'action-btn secondary';
-      cxQuick.style.cssText = 'width:100%;padding:6px;font-size:11px;margin-bottom:2px;';
-      cxQuick.textContent = `📚 查看收集圖鑑（卡片 ${state.codexCards.length}/${Object.keys(RO_CARDS).length}｜裝備 ${state.codexGear.length}/${Object.keys(RO_EQUIP_DB).length}）`;
       const bagUtilRow = document.createElement('div');
       bagUtilRow.className = 'shop-cat-row';
       bagUtilRow.style.gridTemplateColumns = '1fr';
@@ -5936,7 +5934,7 @@
       fxCard.querySelector('[data-act="tog-fx"]').addEventListener('click', () => {
         sfx.unlock();
         gamePrefs.hideEffects = !gamePrefs.hideEffects;
-        if (gamePrefs.hideEffects) { effects = []; hero.afterimages = []; shakeMag = 0; }
+        if (gamePrefs.hideEffects) { effects = []; coins = []; hero.afterimages = []; shakeMag = 0; hero.hitFlash = 0; hero.auraTimer = 0; }
         saveGamePrefs();
         showToast(gamePrefs.hideEffects ? '🔋 已關閉全部戰鬥特效（省電模式）' : '✨ 已開啟戰鬥特效');
         renderDrawer('settings');
@@ -7736,7 +7734,7 @@
   window.addEventListener('beforeunload', () => saveState(true));
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = ((document.querySelector('meta[name="game-version"]') || {}).content || '').trim() || '2026-12-30-v114';
+  const GAME_VER = ((document.querySelector('meta[name="game-version"]') || {}).content || '').trim() || '2026-12-30-v115';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
