@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-30-v106">
+<meta name="game-version" content="2026-12-30-v108">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -787,6 +787,8 @@
   .char-slot-card img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; object-position: center top; border: 2px solid rgba(251,191,36,0.7); flex: 0 0 48px; }
   .char-slot-empty-ico { width: 48px; height: 48px; border-radius: 50%; background: rgba(51,65,85,0.65); border: 1.5px dashed rgba(148,163,184,0.6); display: flex; align-items: center; justify-content: center; font-size: 20px; color: #94a3b8; flex: 0 0 48px; }
   .char-slot-actions { width: 100%; max-width: 390px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 2px; }
+  .nav-btn.has-dot { position: relative; }
+  .nav-btn.has-dot::after { content: ''; position: absolute; top: 4px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 6px #ef4444; }
 </style>
 </head>
 <body>
@@ -1033,8 +1035,8 @@
   </div>
   <div id="cloudKeyBox" style="display:none;width:100%;max-width:390px;background:rgba(15,23,42,0.92);border:1.5px solid rgba(125,211,252,0.55);border-radius:12px;padding:10px 12px;text-align:center;">
     <div style="font-size:11px;color:#94a3b8;">你的專屬雲端備份金鑰（請妥善保存）</div>
-    <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-top:6px;">
-      <code id="cloudKeyText" style="font-size:17px;font-weight:900;color:#fde68a;letter-spacing:1.5px;">SB-XXXX-XXXX</code>
+    <div style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:6px;">
+      <code id="cloudKeyText" style="font-size:16px;font-weight:900;color:#fde68a;letter-spacing:1px;word-break:break-word;max-width:100%;text-align:center;">SB-XXXX-XXXX</code>
       <button class="inv-mini-btn on" id="btnCopyCloudKey" style="padding:4px 10px;font-size:11px;">複製</button>
     </div>
   </div>
@@ -2440,6 +2442,13 @@
       if (typeof hero !== 'undefined' && hero) {
         state.baseExpPotTimer = Math.max(0, hero.baseExpPotTimer || 0);
         state.jobExpPotTimer = Math.max(0, hero.jobExpPotTimer || 0);
+        state.aspdPotTimer = Math.max(0, hero.aspdPotTimer || 0);
+        state.aspdPotMult = hero.aspdPotMult || 1;
+        state.endureTimer = Math.max(0, hero.endureTimer || 0);
+        state.safetyTimer = Math.max(0, hero.safetyTimer || 0);
+        state.safetyHits = Math.max(0, hero.safetyHits || 0);
+        state.concTimer = Math.max(0, hero.concTimer || 0);
+        state.magnumBuffTimer = Math.max(0, hero.magnumBuffTimer || 0);
       }
       pushStateToAccount();
       localStorage.setItem(SAVE_KEY, JSON.stringify(state));
@@ -7153,6 +7162,11 @@
       loadAccountShared();
       state = defaultState(chosenJob, true);
       syncStateFromAccount();
+      if (typeof hero !== 'undefined' && hero) {
+        hero.baseExpPotTimer = 0; hero.jobExpPotTimer = 0; hero.aspdPotTimer = 0; hero.aspdPotMult = 1;
+        hero.endureTimer = 0; hero.safetyTimer = 0; hero.safetyHits = 0; hero.concTimer = 0; hero.magnumBuffTimer = 0;
+        hero.burstTimer = 0; hero.pendingCast = null; hero.castBar = 0; hero.targetId = null;
+      }
       saveState(true);
     }
     applyJobChrome();
@@ -7658,7 +7672,7 @@
   window.addEventListener('beforeunload', () => saveState(true));
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = ((document.querySelector('meta[name="game-version"]') || {}).content || '').trim() || '2026-12-30-v106';
+  const GAME_VER = ((document.querySelector('meta[name="game-version"]') || {}).content || '').trim() || '2026-12-30-v108';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
@@ -7775,6 +7789,24 @@
     offlineReward = null;
     loadState();
     syncStateFromAccount();
+    if (typeof hero !== 'undefined' && hero) {
+      hero.baseExpPotTimer = Math.max(0, state.baseExpPotTimer || 0);
+      hero.jobExpPotTimer = Math.max(0, state.jobExpPotTimer || 0);
+      hero.aspdPotTimer = Math.max(0, state.aspdPotTimer || 0);
+      hero.aspdPotMult = state.aspdPotMult || 1;
+      hero.endureTimer = Math.max(0, state.endureTimer || 0);
+      hero.safetyTimer = Math.max(0, state.safetyTimer || 0);
+      hero.safetyHits = Math.max(0, state.safetyHits || 0);
+      hero.concTimer = Math.max(0, state.concTimer || 0);
+      hero.magnumBuffTimer = Math.max(0, state.magnumBuffTimer || 0);
+      hero.burstTimer = 0; hero.potCd = 0; hero.itemCd = 0; hero.buffCd = 0; hero.extraSkCd = 0;
+      hero.s1Timer = 0; hero.s2Timer = 0; hero.atkTimer = 0;
+      hero.targetId = null; hero.tx = null; hero.ty = null;
+      hero.pendingCast = null; hero.castBar = 0; hero.castMax = 0;
+      hero.hitFlash = 0; hero.attackAnim = 0; hero.afterimages = [];
+    }
+    activeBoss = null; enemies = []; projectiles = []; effects = []; floaters = []; coins = [];
+    _wbActive = false; _arenaActive = false; _towerNextTimer = 0;
     const ov = document.getElementById('charSlotOverlay');
     if (ov) ov.classList.add('hidden');
     if (state.jobLocked) {
