@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-30-v109">
+<meta name="game-version" content="2026-12-30-v113">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -874,7 +874,7 @@
               <span class="dot-step boss" id="dotBoss"></span>
             </div>
           </div>
-          <button class="icon-btn" id="btnMute" title="音效開關">🔊</button>
+          <button class="icon-btn" id="btnMute" title="遊戲設定">⚙️</button>
         </div>
 
         <div class="stats-strip">
@@ -1126,6 +1126,18 @@
     saveAccountShared();
   }
   loadAccountShared();
+  const PREFS_KEY = 'starbound_ro_prefs_v1';
+  let gamePrefs = { muted: false, hideDmgNumbers: false };
+  try {
+    const _pr = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null');
+    if (_pr && typeof _pr === 'object') {
+      gamePrefs.muted = !!_pr.muted;
+      gamePrefs.hideDmgNumbers = !!_pr.hideDmgNumbers;
+    }
+  } catch (_) {}
+  function saveGamePrefs() {
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify(gamePrefs)); } catch (_) {}
+  }
 
   // Embedded high-craft art assets
   const ASSET_URLS = {
@@ -3223,7 +3235,7 @@
     endureTimer: 0, safetyHits: 0, safetyTimer: 0, concTimer: 0, magnumBuffTimer: 0, buffCd: 0, extraSkCd: 1.5, aspdPotTimer: 0, aspdPotMult: 1.0, baseExpPotTimer: Math.max(0, state.baseExpPotTimer || 0), jobExpPotTimer: Math.max(0, state.jobExpPotTimer || 0)
   };
   let enemies = [], projectiles = [], effects = [], floaters = [], coins = [];
-  let activeBoss = null, shakeMag = 0, hitstopTimer = 0, spawnTimer = 0.1;
+  let activeBoss = null, shakeMag = 0, hitstopTimer = 0, spawnTimer = 0.05;
   let openTab = null, uiTick = 0, rafId = 0, lastTime = 0;
 
   let toastTimer = 0;
@@ -3290,6 +3302,7 @@
   }
 
   function addFloater(x, y, val, crit, color) {
+    if (gamePrefs && gamePrefs.hideDmgNumbers) return;
     if (floaters.length > 48) floaters.shift();
     floaters.push({
       x: x + (Math.random() - 0.5) * 26,
@@ -3798,7 +3811,7 @@
     }
 
     spawnTimer -= dt;
-    const maxMobs = curMap.isExpMap ? 80 : (activeBoss ? 10 : 16);
+    const maxMobs = activeBoss ? 10 : 16;
     if (!_wbActive && !_arenaActive && state.autoBoss && !curMap.isTower && !curMap.isSafe && !curMap.isExpMap && !activeBoss && state.stageKills >= state.stageGoal && gameStarted) {
       spawnEnemy(true); updateHud();
     }
@@ -3814,9 +3827,8 @@
       }
     }
     else if (spawnTimer <= 0 && enemies.length < maxMobs) {
-      const _batch = curMap.isExpMap ? Math.min(3, maxMobs - enemies.length) : 1;
-      for (let _bi = 0; _bi < _batch; _bi++) spawnEnemy(false);
-      spawnTimer = curMap.isExpMap ? (0.12 + Math.random() * 0.08) : (0.3 + Math.random() * 0.175);
+      spawnEnemy(false);
+      spawnTimer = 0.15 + Math.random() * 0.0875;
     }
 
     hero.bob += dt * 4.5;
@@ -5890,6 +5902,40 @@
           });
         }
       }
+    } else if (tab === 'settings') {
+      titleEl.textContent = '⚙️ 遊戲設定';
+      const sfxCard = document.createElement('div'); sfxCard.className = 'card';
+      sfxCard.innerHTML = `<div class="card-info"><div class="card-title">🔊 遊戲音效</div><div class="card-desc">目前狀態：<b style="color:${gamePrefs.muted ? '#f87171' : '#7dff9b'};">${gamePrefs.muted ? '已靜音' : '開啟中'}</b></div></div><button class="action-btn ${gamePrefs.muted ? 'secondary' : ''}" data-act="tog-sfx">${gamePrefs.muted ? '開啟' : '靜音'}</button>`;
+      sfxCard.querySelector('[data-act="tog-sfx"]').addEventListener('click', () => {
+        sfx.unlock();
+        gamePrefs.muted = !gamePrefs.muted;
+        sfx.muted = gamePrefs.muted;
+        saveGamePrefs();
+        showToast(gamePrefs.muted ? '🔇 已關閉音效' : '🔊 已開啟音效');
+        renderDrawer('settings');
+      });
+      body.appendChild(sfxCard);
+
+      const dmgCard = document.createElement('div'); dmgCard.className = 'card';
+      dmgCard.innerHTML = `<div class="card-info"><div class="card-title">💥 傷害數字</div><div class="card-desc">關閉後可讓 3 倍修煉場等大量刷怪畫面更流暢｜目前：<b style="color:${gamePrefs.hideDmgNumbers ? '#f87171' : '#7dff9b'};">${gamePrefs.hideDmgNumbers ? '已關閉' : '顯示中'}</b></div></div><button class="action-btn ${gamePrefs.hideDmgNumbers ? 'secondary' : ''}" data-act="tog-dmg">${gamePrefs.hideDmgNumbers ? '顯示' : '關閉'}</button>`;
+      dmgCard.querySelector('[data-act="tog-dmg"]').addEventListener('click', () => {
+        sfx.unlock();
+        gamePrefs.hideDmgNumbers = !gamePrefs.hideDmgNumbers;
+        if (gamePrefs.hideDmgNumbers) floaters = [];
+        saveGamePrefs();
+        showToast(gamePrefs.hideDmgNumbers ? '🙈 已關閉傷害數字' : '💥 已開啟傷害數字');
+        renderDrawer('settings');
+      });
+      body.appendChild(dmgCard);
+
+      const swCard = document.createElement('div'); swCard.className = 'card';
+      swCard.innerHTML = `<div class="card-info"><div class="card-title">👥 切換角色 / 雲端備份</div><div class="card-desc">存檔後回到 3 格角色選單（共用倉庫・圖鑑・鑽石）</div></div><button class="action-btn secondary" data-act="go-slots">切換</button>`;
+      swCard.querySelector('[data-act="go-slots"]').addEventListener('click', () => {
+        sfx.unlock();
+        closeDrawer();
+        openCharSlotSelector();
+      });
+      body.appendChild(swCard);
     } else if (tab === 'warehouse') {
       loadAccountShared();
       if (!Array.isArray(accountShared.sharedGear)) accountShared.sharedGear = [];
@@ -7242,9 +7288,10 @@
     if (openTab === 'market') renderDrawer('market');
   });
   document.getElementById('btnShopQuick').addEventListener('click', () => openDrawer('shop'));
+  sfx.muted = !!(gamePrefs && gamePrefs.muted);
   document.getElementById('btnMute').addEventListener('click', () => {
-    sfx.unlock(); sfx.muted = !sfx.muted;
-    document.getElementById('btnMute').textContent = sfx.muted ? '🔇' : '🔊';
+    sfx.unlock();
+    openDrawer('settings');
   });
   document.getElementById('btnSpeed').addEventListener('click', () => {
     sfx.unlock(); state.speed = state.speed === 1 ? 2 : 1; updateHud(); showToast(`戰鬥速度：${state.speed}x`);
@@ -7673,7 +7720,7 @@
   window.addEventListener('beforeunload', () => saveState(true));
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = ((document.querySelector('meta[name="game-version"]') || {}).content || '').trim() || '2026-12-30-v109';
+  const GAME_VER = ((document.querySelector('meta[name="game-version"]') || {}).content || '').trim() || '2026-12-30-v113';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
