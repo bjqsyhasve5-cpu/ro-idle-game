@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="game-version" content="2026-12-30-v121">
+<meta name="game-version" content="2026-12-30-v122">
 <title>星境紀元 Idle</title>
 <style>
   :root {
@@ -51,7 +51,6 @@
   .class-screen {
     position: absolute; inset: 0; z-index: 60;
     background: linear-gradient(180deg, rgba(16,24,34,0.88) 0%, rgba(12,18,26,0.96) 100%);
-    backdrop-filter: blur(8px);
     display: flex; flex-direction: column;
     padding: calc(env(safe-area-inset-top, 0px) + 22px) 14px calc(env(safe-area-inset-bottom, 0px) + 18px);
     gap: 14px;
@@ -191,7 +190,6 @@
     width: 34px; height: 34px; border-radius: 9px; padding: 2px 0;
     font-size: 14px; font-weight: 800; line-height: 1;
     color: #f8fafc; white-space: nowrap;
-    backdrop-filter: blur(6px);
     box-shadow: 0 2px 7px rgba(0,0,0,0.48);
     font-variant-numeric: tabular-nums;
   }
@@ -222,7 +220,6 @@
     background: rgba(18,24,33,0.74); color: #fff;
     display: inline-flex; align-items: center; justify-content: center;
     font-size: 15px; font-weight: 700; cursor: pointer;
-    backdrop-filter: blur(6px);
   }
   .hud-pill-btn {
     height: 32px; padding: 0 9px; border-radius: 999px;
@@ -231,7 +228,6 @@
     display: inline-flex; align-items: center; justify-content: center; gap: 3px;
     cursor: pointer; white-space: nowrap; flex-shrink: 0;
     box-shadow: 0 3px 10px rgba(0,0,0,0.42);
-    backdrop-filter: blur(6px);
   }
   .hud-pill-btn:active { transform: scale(0.94); }
   .hud-pill-btn.bag-btn {
@@ -379,7 +375,6 @@
     background: rgba(18, 24, 33, 0.82);
     border: 1.5px solid rgba(255, 224, 140, 0.45);
     border-radius: 999px; padding: 3px 9px 4px;
-    backdrop-filter: blur(8px);
     display: flex; flex-direction: column; align-items: center; gap: 3px;
   }
   .stage-title {
@@ -449,7 +444,6 @@
     border: 1px solid rgba(255,255,255,0.16);
     border-radius: 999px; padding: 3px 9px;
     display: inline-flex; align-items: center; gap: 4px;
-    backdrop-filter: blur(5px);
   }
   .stat-chip.gold { color: var(--gold); }
   .stat-chip.atk { color: #ffba80; }
@@ -550,7 +544,7 @@
     border: 2px solid rgba(255,255,255,0.38);
     background: rgba(20, 26, 35, 0.84); color: #fff;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    cursor: pointer; backdrop-filter: blur(6px);
+    cursor: pointer;
     box-shadow: 0 4px 12px rgba(0,0,0,0.48);
     font-size: 16px; line-height: 1;
   }
@@ -586,7 +580,7 @@
   .rail-divider { width: 24px; height: 1px; background: rgba(255,255,255,0.22); }
   .hb-pop-backdrop {
     position: fixed; inset: 0; z-index: 60;
-    background: rgba(6, 10, 16, 0.55); backdrop-filter: blur(3px);
+    background: rgba(6, 10, 16, 0.55);
     display: none; align-items: center; justify-content: center; padding: 18px;
   }
   .hb-pop-backdrop.show { display: flex; }
@@ -2066,7 +2060,7 @@
 
     const ov = document.createElement('div');
     ov.id = 'arenaBattleOverlay';
-    ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(5,8,20,0.88);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:12px;';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(5,8,20,0.88);display:flex;align-items:center;justify-content:center;padding:12px;';
     ov.innerHTML = `
       <style>
         @keyframes abLungeRight { 0%{transform:translateX(0) scaleX(1);} 45%{transform:translateX(44px) scaleX(1.06);} 100%{transform:translateX(0) scaleX(1);} }
@@ -2494,15 +2488,20 @@
       localStorage.setItem(SAVE_KEY, JSON.stringify(state));
     } catch (_) {}
   }
+  function _pushFx(obj) {
+    if (gamePrefs && gamePrefs.hideEffects) return;
+    if (effects.length >= 80) effects.shift();
+    effects.push(obj);
+  }
   function saveState(immediate = false) {
     invalidateStats();
     if (!state.jobLocked) return;
     if (immediate) { _flushSave(); return; }
     const now = performance.now ? performance.now() : Date.now();
-    if (now - _lastSaveRun >= 300) {
+    if (now - _lastSaveRun >= 1500) {
       _flushSave();
     } else if (!_saveTimer) {
-      _saveTimer = setTimeout(_flushSave, 300 - (now - _lastSaveRun));
+      _saveTimer = setTimeout(_flushSave, 1500 - (now - _lastSaveRun));
     }
   }
   loadState();
@@ -2895,7 +2894,7 @@
     if (!bd) {
       bd = document.createElement('div');
       bd.id = 'playerInspectBackdrop';
-      bd.style.cssText = 'position:fixed;inset:0;z-index:82;background:rgba(5,10,18,0.76);display:flex;align-items:center;justify-content:center;padding:14px;backdrop-filter:blur(3px);';
+      bd.style.cssText = 'position:fixed;inset:0;z-index:82;background:rgba(5,10,18,0.76);display:flex;align-items:center;justify-content:center;padding:14px;';
       document.body.appendChild(bd);
     }
     const sj = p.save_json || {};
@@ -2968,7 +2967,7 @@
     if (!bd) {
       bd = document.createElement('div');
       bd.id = 'confirmPopBackdrop';
-      bd.style.cssText = 'position:fixed;inset:0;z-index:80;background:rgba(5,10,18,0.72);display:flex;align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(2px);';
+      bd.style.cssText = 'position:fixed;inset:0;z-index:80;background:rgba(5,10,18,0.72);display:flex;align-items:center;justify-content:center;padding:18px;';
       document.body.appendChild(bd);
     }
     bd.innerHTML = `
@@ -3378,7 +3377,7 @@
     e.tilt = (dx >= 0 ? 1 : -1) * (isCrit ? 0.28 : 0.18);
     const kb = e.isBoss ? 26 : (isSkill ? 115 : 54);
     e.vx += (dx / d) * kb; e.vy += (dy / d) * kb;
-    effects.push({ type: 'sparks', x: e.x, y: e.y - 26, life: 0, maxLife: 0.26, r: isCrit ? 26 : 16 });
+    _pushFx({ type: 'sparks', x: e.x, y: e.y - 26, life: 0, maxLife: 0.26, r: isCrit ? 26 : 16 });
     addFloater(e.x, e.y, dmg, isCrit);
     if (isCrit) {
       shakeMag = Math.max(shakeMag, isSkill ? 6.0 : 3.0);
@@ -3411,7 +3410,7 @@
 
   function onEnemyKilled(e) {
     const map = MAPS[state.mapIdx] || MAPS[0];
-    effects.push({ type: 'puff', x: e.x, y: e.y, life: 0, maxLife: 0.42, r: e.r * 1.45 });
+    _pushFx({ type: 'puff', x: e.x, y: e.y, life: 0, maxLife: 0.42, r: e.r * 1.45 });
     const db = RO_MOBS[e.kind] || RO_MOBS.slime;
     const baseEx = e.isBoss ? db.baseExp * 8 : (e.baseExp || db.baseExp);
     const jobEx = e.isBoss ? db.jobExp * 8 : (e.jobExp || db.jobExp);
@@ -3505,7 +3504,7 @@
       const s = getStats();
       hero.maxHp = s.maxHp; hero.hp = hero.maxHp;
       hero.maxSp = s.maxSp; hero.sp = hero.maxSp;
-      effects.push({ type: 'levelup', x: hero.x, y: hero.y, life: 0, maxLife: 0.9, r: 95 });
+      _pushFx({ type: 'levelup', x: hero.x, y: hero.y, life: 0, maxLife: 0.9, r: 95 });
       addFloater(hero.x, hero.y - 38, state.lv >= 99 ? 'MAX LV.99!' : 'BASE LV UP!', true, '#ffe766');
       if (state.lv >= 99) { if (canRebornNow()) maybePromptReborn(); else showToast(!state.advJob ? '🎉 恭喜滿等 Base Lv.99！（完成二轉且 Job 50 即可轉生）' : state.reborn ? '🎉 恭喜滿等 Base Lv.99！' : '🎉 恭喜滿等 Base Lv.99！（二轉 Job 練到 50 即可轉生）'); }
       sfx.levelup();
@@ -3662,7 +3661,7 @@
     const dx0 = target.x - hero.x, dy0 = target.y - hero.y, d0 = Math.hypot(dx0, dy0) || 1;
     if (job.id === 'sword') {
       hero.lungeX = (dx0 / d0) * 24; hero.lungeY = (dy0 / d0) * 14;
-      hero.afterimages.push({ x: hero.x, y: hero.y, facing: hero.facing, life: 0, maxLife: 0.28 });
+      if (!(gamePrefs && gamePrefs.hideEffects)) hero.afterimages.push({ x: hero.x, y: hero.y, facing: hero.facing, life: 0, maxLife: 0.28 });
     } else if (job.id === 'mage') {
       const ct = Math.max(0.08, 1.8 * (1 - getStats().castRed));
       hero.castRing = ct + 0.2; hero.castBar = ct; hero.castBarMax = ct;
@@ -3674,7 +3673,7 @@
     }
 
     if (job.id === 'mage') {
-      effects.push({ type: 'fireball', x: target.x, y: target.y, life: 0, maxLife: 0.62, r: job.skill1.radius });
+      _pushFx({ type: 'fireball', x: target.x, y: target.y, life: 0, maxLife: 0.62, r: job.skill1.radius });
       sfx.fireball();
       shakeMag = Math.max(shakeMag, 6.5);
       for (const e of [...enemies]) {
@@ -3682,7 +3681,7 @@
       }
     } else if (job.id === 'archer') {
       const castMap = state.mapIdx;
-      effects.push({ type: 'arrowShower', x: target.x, y: target.y, life: 0, maxLife: 0.95, r: job.skill1.radius });
+      _pushFx({ type: 'arrowShower', x: target.x, y: target.y, life: 0, maxLife: 0.95, r: job.skill1.radius });
       sfx.arrow();
       for (let w = 0; w < 4; w++) {
         setTimeout(() => {
@@ -3695,7 +3694,7 @@
       }
     } else {
       // 破甲重擊: STRICTLY SINGLE-TARGET (matches original 星境)
-      effects.push({ type: 'slash', x: target.x, y: target.y, life: 0, maxLife: 0.45, r: 58, ang: Math.atan2(target.y - hero.y, target.x - hero.x) });
+      _pushFx({ type: 'slash', x: target.x, y: target.y, life: 0, maxLife: 0.45, r: 58, ang: Math.atan2(target.y - hero.y, target.x - hero.x) });
       sfx.bash();
       shakeMag = Math.max(shakeMag, 5.5);
       hero.auraTimer = 0.55;
@@ -3716,7 +3715,7 @@
     hero.attackDur = 0.42; hero.attackAnim = 0.42; hero.attackType = 'skill';
     hero.facing = target.x >= hero.x ? 1 : -1;
     if (job.id === 'mage') hero.castRing = 0.65;
-    else if (job.id === 'sword') hero.afterimages.push({ x: hero.x, y: hero.y, facing: hero.facing, life: 0, maxLife: 0.26 });
+    else if (job.id === 'sword') if (!(gamePrefs && gamePrefs.hideEffects)) hero.afterimages.push({ x: hero.x, y: hero.y, facing: hero.facing, life: 0, maxLife: 0.26 });
 
     if (job.id === 'mage') {
       sfx.soul();
@@ -3733,7 +3732,7 @@
       // 烈焰爆衝: AoE centered on hero + grants temporary fire damage buff (matches original 星境)
       sfx.fireball();
       hero.magnumBuffTimer = 10.0;
-      effects.push({ type: 'fireball', x: hero.x, y: hero.y, life: 0, maxLife: 0.6, r: job.skill2.radius });
+      _pushFx({ type: 'fireball', x: hero.x, y: hero.y, life: 0, maxLife: 0.6, r: job.skill2.radius });
       for (const e of [...enemies]) {
         if (Math.hypot(e.x - hero.x, e.y - hero.y) <= job.skill2.radius + e.r) dealDamage(e, job.skill2.mult * lvBonus, true);
       }
@@ -3752,7 +3751,7 @@
     shakeMag = 9.5;
     hitstopTimer = 0.04;
     const target = getNearestEnemy() || { x: hero.x, y: hero.y };
-    effects.push({ type: 'burst', x: target.x, y: target.y, life: 0, maxLife: 0.85, r: 165 });
+    _pushFx({ type: 'burst', x: target.x, y: target.y, life: 0, maxLife: 0.85, r: 165 });
     for (const e of [...enemies]) dealDamage(e, job.burst.mult, true, true);
     updateHud();
   }
@@ -3799,7 +3798,7 @@
     const heal = Math.floor(POT_INFO[pick].heal * getStats().potionMult);
     hero.hp = Math.min(hero.maxHp, hero.hp + heal);
     addFloater(hero.x, hero.y - 30, `+${fmt(heal)} (${POT_INFO[pick].name.slice(0,2)})`, false, '#7dff9b');
-    effects.push({ type: 'heal', x: hero.x, y: hero.y, life: 0, maxLife: 0.65, r: 44 });
+    _pushFx({ type: 'heal', x: hero.x, y: hero.y, life: 0, maxLife: 0.65, r: 44 });
     sfx.heal();
     return true;
   }
@@ -3883,7 +3882,7 @@
             triggerCallout(job.skill1.name);
             hero.attackDur = 0.48; hero.attackAnim = 0.48; hero.attackType = 'skill';
             hero.facing = tgt.x >= hero.x ? 1 : -1;
-            effects.push({ type: 'fireball', x: tgt.x, y: tgt.y, life: 0, maxLife: 0.62, r: job.skill1.radius });
+            _pushFx({ type: 'fireball', x: tgt.x, y: tgt.y, life: 0, maxLife: 0.62, r: job.skill1.radius });
             sfx.fireball(); shakeMag = Math.max(shakeMag, 6.5);
             for (const e of [...enemies]) {
               if (Math.hypot(e.x - tgt.x, e.y - tgt.y) <= job.skill1.radius + e.r) dealDamage(e, job.skill1.mult * lvBonus, true);
@@ -3899,7 +3898,7 @@
           } else if (pc.id === 'fireWall') {
             const lv = sk.fireWall || 1;
             triggerCallout('烈火屏障!!');
-            effects.push({ type: 'fireball', x: (hero.x + tgt.x) / 2, y: (hero.y + tgt.y) / 2, life: 0, maxLife: 0.7, r: 78 });
+            _pushFx({ type: 'fireball', x: (hero.x + tgt.x) / 2, y: (hero.y + tgt.y) / 2, life: 0, maxLife: 0.7, r: 78 });
             sfx.fireball();
             for (const e of [...enemies]) {
               if (Math.hypot(e.x - tgt.x, e.y - tgt.y) <= 90) dealDamage(e, 1.0 + lv * 0.16, true);
@@ -3907,7 +3906,7 @@
           } else if (pc.id === 'stormGust') {
             const lv = sk.stormGust || 1;
             triggerCallout('極寒風暴!!');
-            effects.push({ type: 'ring', x: tgt.x, y: tgt.y, life: 0, maxLife: 0.9, r: 120 });
+            _pushFx({ type: 'ring', x: tgt.x, y: tgt.y, life: 0, maxLife: 0.9, r: 120 });
             for (const e of [...enemies]) {
               if (Math.hypot(e.x - tgt.x, e.y - tgt.y) <= 135) { dealDamage(e, 1.8 + lv * 0.25, true); e.stun = 1.1; }
             }
@@ -3975,7 +3974,7 @@
       hero.stepDustCd -= dt;
       if (hero.stepDustCd <= 0) {
         hero.stepDustCd = 0.17;
-        effects.push({ type: 'dust', x: hero.x - hero.facing * 6, y: hero.y + 1, life: 0, maxLife: 0.34, r: 9 });
+        _pushFx({ type: 'dust', x: hero.x - hero.facing * 6, y: hero.y + 1, life: 0, maxLife: 0.34, r: 9 });
       }
     } else {
       hero.tilt *= Math.pow(0.01, dt);
@@ -3994,7 +3993,7 @@
           triggerCallout('鋼鐵意志!!'); addFloater(hero.x, hero.y - 42, '意志強化', false, '#93c5fd');
         } else if (state.job === 'mage' && (sk.safetyWall || 0) > 0 && hero.safetyHits <= 0 && hero.safetyTimer <= 0 && hero.sp >= 18) {
           hero.sp -= 18; hero.safetyHits = 2 + Math.floor(sk.safetyWall / 2); hero.safetyTimer = 15 + sk.safetyWall * 3; hero.buffCd = 3;
-          triggerCallout('結界護壁!!'); effects.push({ type: 'ring', x: hero.x, y: hero.y, life: 0, maxLife: 0.7, r: 42 });
+          triggerCallout('結界護壁!!'); _pushFx({ type: 'ring', x: hero.x, y: hero.y, life: 0, maxLife: 0.7, r: 42 });
         } else if (state.job === 'archer' && (sk.concentration || 0) > 0 && hero.concTimer <= 0 && hero.sp >= 14) {
           hero.sp -= 14; hero.concTimer = 60 + sk.concentration * 18; hero.buffCd = 3;
           triggerCallout('疾風專注!!'); addFloater(hero.x, hero.y - 42, 'DEX/AGI UP!', false, '#fde047');
@@ -4017,7 +4016,7 @@
           hero.pendingCast = { id: 'fireBolt', target, timer: ct }; triggerCallout('詠唱中...');
         } else if (state.job === 'sword' && (sk.bowling || 0) > 0 && hero.sp >= 18) {
           hero.sp -= 18; hero.extraSkCd = 5.6; triggerCallout('旋風連斬!!');
-          effects.push({ type: 'slash', x: target.x, y: target.y, life: 0, maxLife: 0.52, r: 105, ang: Math.atan2(target.y - hero.y, target.x - hero.x) });
+          _pushFx({ type: 'slash', x: target.x, y: target.y, life: 0, maxLife: 0.52, r: 105, ang: Math.atan2(target.y - hero.y, target.x - hero.x) });
           for (const e of [...enemies]) {
             if (Math.hypot(e.x - target.x, e.y - target.y) <= 105) dealDamage(e, 2.2 + sk.bowling * 0.25, true);
           }
@@ -4031,19 +4030,19 @@
           }
         } else if (state.job === 'sword' && (sk.spiralPierce || 0) > 0 && hero.sp >= 24) {
           hero.sp -= 24; hero.extraSkCd = 4.0; triggerCallout('螺旋貫擊!!');
-          effects.push({ type: 'slash', x: target.x, y: target.y, life: 0, maxLife: 0.45, r: 78, ang: Math.atan2(target.y - hero.y, target.x - hero.x) });
+          _pushFx({ type: 'slash', x: target.x, y: target.y, life: 0, maxLife: 0.45, r: 78, ang: Math.atan2(target.y - hero.y, target.x - hero.x) });
           dealDamage(target, 3.2 + sk.spiralPierce * 0.45, true);
         } else if (state.job === 'sword' && (sk.twoHandQuicken || 0) > 0 && hero.concTimer <= 0 && hero.sp >= 16) {
           hero.sp -= 16; hero.concTimer = 45 + sk.twoHandQuicken * 12; hero.extraSkCd = 12.0;
           triggerCallout('疾速斬擊!!'); addFloater(hero.x, hero.y - 42, 'ASPD UP!', false, '#fde047');
         } else if (state.job === 'mage' && (sk.meteorStorm || 0) > 0 && hero.sp >= 28) {
           hero.sp -= 28; hero.extraSkCd = 8.5; triggerCallout('星隕火雨!!');
-          effects.push({ type: 'fireball', x: target.x, y: target.y, life: 0, maxLife: 0.85, r: 128 });
+          _pushFx({ type: 'fireball', x: target.x, y: target.y, life: 0, maxLife: 0.85, r: 128 });
           sfx.fireball();
           for (const e of [...enemies]) { if (Math.hypot(e.x - target.x, e.y - target.y) <= 135) dealDamage(e, 2.3 + sk.meteorStorm * 0.25, true); }
         } else if (state.job === 'mage' && (sk.lordVermilion || 0) > 0 && hero.sp >= 28) {
           hero.sp -= 28; hero.extraSkCd = 8.5; triggerCallout('天罰雷域!!');
-          effects.push({ type: 'ring', x: target.x, y: target.y, life: 0, maxLife: 0.85, r: 132 });
+          _pushFx({ type: 'ring', x: target.x, y: target.y, life: 0, maxLife: 0.85, r: 132 });
           for (const e of [...enemies]) { if (Math.hypot(e.x - target.x, e.y - target.y) <= 138) dealDamage(e, 2.2 + sk.lordVermilion * 0.24, true); }
         } else if (state.job === 'mage' && (sk.jupitel || 0) > 0 && hero.sp >= 20) {
           hero.sp -= 20; hero.extraSkCd = 4.2; triggerCallout('星雷貫穿!!');
@@ -4062,7 +4061,7 @@
           projectiles.push({ type: 'arrow', x: hero.x, y: hero.y - 16, tx: target.x, ty: target.y, target, speed: 620, mult: 3.1 + sk.sharpShoot * 0.45, delay: 0 });
         } else if (state.job === 'archer' && (sk.blastMine || 0) > 0 && hero.sp >= 18) {
           hero.sp -= 18; hero.extraSkCd = 6.0; triggerCallout('霜雷陷阱!!');
-          effects.push({ type: 'ring', x: target.x, y: target.y, life: 0, maxLife: 0.65, r: 102 });
+          _pushFx({ type: 'ring', x: target.x, y: target.y, life: 0, maxLife: 0.65, r: 102 });
           for (const e of [...enemies]) { if (Math.hypot(e.x - target.x, e.y - target.y) <= 105) dealDamage(e, 2.0 + sk.blastMine * 0.25, true); }
         } else if (state.job === 'archer' && (sk.ankleSnare || 0) > 0 && hero.sp >= 12) {
           hero.sp -= 12; hero.extraSkCd = 5.5; triggerCallout('束縛陷阱!!');
@@ -4072,7 +4071,7 @@
           dealDamage(target, 1.55 + sk.chargeArrow * 0.16, true); target.stun = 0.8;
         } else if (state.job === 'archer' && (sk.landMine || 0) > 0 && hero.sp >= 16) {
           hero.sp -= 16; hero.extraSkCd = 6.2; triggerCallout('烈焰陷阱!!');
-          effects.push({ type: 'fireball', x: target.x, y: target.y, life: 0, maxLife: 0.65, r: 96 });
+          _pushFx({ type: 'fireball', x: target.x, y: target.y, life: 0, maxLife: 0.65, r: 96 });
           for (const e of [...enemies]) {
             if (Math.hypot(e.x - target.x, e.y - target.y) <= 98) dealDamage(e, 1.9 + sk.landMine * 0.22, true);
           }
@@ -4093,7 +4092,7 @@
         if (job.id === 'sword') {
           hero.lungeX = (dxN / dN) * 18; hero.lungeY = (dyN / dN) * 9;
           sfx.bash();
-          effects.push({ type: 'miniSlash', x: target.x, y: target.y, life: 0, maxLife: 0.28, r: 44, ang: Math.atan2(dyN, dxN) });
+          _pushFx({ type: 'miniSlash', x: target.x, y: target.y, life: 0, maxLife: 0.28, r: 44, ang: Math.atan2(dyN, dxN) });
           dealDamage(target, 1.0, false);
         } else {
           if (job.id === 'archer') {
@@ -4151,9 +4150,9 @@
             e.lungeX = (e.job === 'sword' ? (dxP / dP) * 16 : -(dxP / dP) * 6);
             e.lungeY = (e.job === 'sword' ? (dyP / dP) * 8 : 0);
             if (e.job === 'sword') {
-              effects.push({ type: 'miniSlash', x: hero.x, y: hero.y, life: 0, maxLife: 0.26, r: 40, ang: Math.atan2(dyP, dxP) });
+              _pushFx({ type: 'miniSlash', x: hero.x, y: hero.y, life: 0, maxLife: 0.26, r: 40, ang: Math.atan2(dyP, dxP) });
             } else {
-              effects.push({ type: 'miniSlash', x: hero.x, y: hero.y, life: 0, maxLife: 0.22, r: 28, ang: Math.atan2(dyP, dxP) });
+              _pushFx({ type: 'miniSlash', x: hero.x, y: hero.y, life: 0, maxLife: 0.22, r: 28, ang: Math.atan2(dyP, dxP) });
             }
             sfx.hit(opCrit);
             hero.hp -= dmgToHero; hero.hitFlash = 0.14;
@@ -4213,7 +4212,7 @@
             const mitigated = Math.max(1, Math.floor((e.atk - stats.def * 0.7) * endRed * elemRes * holyRes));
             if (stats.cMeteorProc && Math.random() < 0.10) {
               triggerCallout('隕石術(卡)!!');
-              effects.push({ type: 'fireball', x: hero.x, y: hero.y, life: 0, maxLife: 0.7, r: 105 });
+              _pushFx({ type: 'fireball', x: hero.x, y: hero.y, life: 0, maxLife: 0.7, r: 105 });
               for (const mm of [...enemies]) { if (Math.hypot(mm.x - hero.x, mm.y - hero.y) <= 110) dealDamage(mm, 2.2, true); }
             }
             hero.hp -= mitigated; hero.hitFlash = 0.14;
@@ -4228,7 +4227,7 @@
             _towerNextTimer = 0; state.mapIdx = 0; activeBoss = null; enemies = [];
             hero.x = W * 0.5; hero.y = H * 0.58; hero.tx = null; hero.ty = null; hero.targetId = null;
             hero.warpCd = 1.8;
-            showToast(`倒地已返回星耀王都（Base/Job 經驗 -1%）`);
+            showToast(stats.cFullRevive ? `倒地已返回星耀王都（復活卡生效，未扣除經驗）` : `倒地已返回星耀王都（Base/Job 經驗 -1%）`);
             saveState();
           }
         }
@@ -6910,84 +6909,6 @@
       window._shopCat = 'diamond';
       renderDrawer('shop');
       return;
-    } else if (tab === '_diaShopLegacy') {
-      titleEl.textContent = `💎 鑽石商店（持有：${fmt(state.diamonds || 0)}）`;
-
-      const potTitle = document.createElement('div');
-      potTitle.style.cssText = 'font-size:11px;font-weight:800;color:#ffe7a3;padding:0 2px;display:flex;justify-content:space-between;align-items:center;';
-      potTitle.innerHTML = `<span>🧪 經驗加倍藥水（1 小時）</span><span style="font-size:10px;color:#cbd5e1;font-weight:600;">星幣：${fmt(state.gold || 0)}</span>`;
-      body.appendChild(potTitle);
-
-      const diaPots = [
-        { id: 'exp5Base', ico: '📘', name: '5倍Base經驗藥水', price: 150000, desc: '1 小時內獲得 Base 經驗 ×5（可至背包／快捷鍵使用）' },
-        { id: 'exp5Job',  ico: '📗', name: '5倍Job經驗藥水',  price: 150000, desc: '1 小時內獲得 Job 經驗 ×5（可至背包／快捷鍵使用）' }
-      ];
-      diaPots.forEach(p => {
-        const owned = (state.itemInv && state.itemInv[p.id]) || 0;
-        const card = document.createElement('div'); card.className = 'card';
-        card.style.cssText = 'flex-direction:column;align-items:stretch;gap:6px;';
-        card.innerHTML = `
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-            <div class="card-info">
-              <div class="card-title">${p.ico} ${p.name} <span style="font-size:10.5px;color:#7dd3fc;font-weight:600;">持有 ${fmt(owned)}</span></div>
-              <div class="card-desc">${p.desc}</div>
-            </div>
-            <div style="font-size:11px;font-weight:800;color:#ffe7a3;white-space:nowrap;">${fmt(p.price)} 星幣</div>
-          </div>
-          <div style="display:flex;gap:5px;">
-            <button class="action-btn" data-qty="1" style="flex:1;padding:5px 0;font-size:11px;">買 ×1</button>
-            <button class="action-btn" data-qty="5" style="flex:1;padding:5px 0;font-size:11px;">買 ×5</button>
-            <button class="action-btn" data-qty="10" style="flex:1;padding:5px 0;font-size:11px;">買 ×10</button>
-          </div>
-        `;
-        card.querySelectorAll('button[data-qty]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            sfx.unlock();
-            const q = Number(btn.dataset.qty) || 1;
-            const total = p.price * q;
-            if ((state.gold || 0) < total) {
-              showToast(`星幣不足（需要 ${fmt(total)} 星幣）`);
-              return;
-            }
-            state.gold -= total;
-            if (!state.itemInv) state.itemInv = { concPot: 0, awakPot: 0, flyWing: 0, bWing: 0 };
-            state.itemInv[p.id] = (state.itemInv[p.id] || 0) + q;
-            sfx.coin();
-            showToast(`已購買 ${p.name} ×${q}`);
-            saveState();
-            updateHud();
-            renderDrawer('diaShop');
-          });
-        });
-        body.appendChild(card);
-      });
-
-      const svcTitle = document.createElement('div');
-      svcTitle.style.marginTop = '4px';
-      svcTitle.style.cssText = 'font-size:11px;font-weight:800;color:#7dd3fc;padding:0 2px;';
-      svcTitle.textContent = '鑽石功能服務（各 10 鑽）';
-      body.appendChild(svcTitle);
-
-      const s1 = document.createElement('div'); s1.className = 'card';
-      s1.innerHTML = `<div class="card-info"><div class="card-title">📊 重置六大素質</div><div class="card-desc">退還全部已花費的素質點數</div></div><button class="action-btn">前往<br><span style="font-size:10px">💎 10</span></button>`;
-      s1.querySelector('button').addEventListener('click', () => { sfx.unlock(); renderDrawer('stats'); });
-      body.appendChild(s1);
-
-      const s2 = document.createElement('div'); s2.className = 'card';
-      s2.innerHTML = `<div class="card-info"><div class="card-title">✨ 重置所有技能</div><div class="card-desc">清空已學技能並退還全部技能點數</div></div><button class="action-btn">前往<br><span style="font-size:10px">💎 10</span></button>`;
-      s2.querySelector('button').addEventListener('click', () => { sfx.unlock(); renderDrawer('skills'); });
-      body.appendChild(s2);
-
-      const topCard = document.createElement('div'); topCard.className = 'card';
-      topCard.style.cssText = 'flex-direction:column;align-items:center;text-align:center;padding:20px 14px;gap:6px;margin-top:4px;';
-      topCard.innerHTML = `
-        <div style="font-size:26px;">🚧</div>
-        <div class="card-title" style="font-size:14.5px;color:#ffe7a3;">現金儲值：尚未更新</div>
-        <div class="card-desc" style="font-size:11px;line-height:1.5;color:#cbd5e1;">
-          鑽石儲值功能尚未開放，待後續串接後台金流後更新。<br>目前持有鑽石：<strong style="color:#7dd3fc;">💎 ${fmt(state.diamonds || 0)}</strong>
-        </div>
-      `;
-      body.appendChild(topCard);
     } else if (tab === 'market') {
       titleEl.textContent = `⚖️ 星鑽交易所（💎 ${fmt(state.diamonds || 0)}）`;
 
@@ -7420,7 +7341,6 @@
   document.getElementById('drawerBackdrop').addEventListener('click', (e) => {
     if (e.target.id === 'drawerBackdrop') closeDrawer();
   });
-  const _bmq = document.getElementById('btnMapQuick'); if (_bmq) _bmq.addEventListener('click', () => openDrawer('map'));
   document.getElementById('btnMarketQuick').addEventListener('click', async () => {
     sfx.unlock(); openDrawer('market');
     await sbLoadMarket();
@@ -7827,11 +7747,11 @@
     if (hitMob) {
       hero.targetId = hitMob.id;
       hero.tx = null; hero.ty = null;
-      effects.push({ type: 'ring', x: hitMob.x, y: hitMob.y, life: 0, maxLife: 0.32, r: 28 });
+      _pushFx({ type: 'ring', x: hitMob.x, y: hitMob.y, life: 0, maxLife: 0.32, r: 28 });
     } else {
       hero.tx = Math.max(42, Math.min(W - 68, px));
       hero.ty = Math.max(132, Math.min(H - 68, py));
-      effects.push({ type: 'ring', x: hero.tx, y: hero.ty, life: 0, maxLife: 0.35, r: 24 });
+      _pushFx({ type: 'ring', x: hero.tx, y: hero.ty, life: 0, maxLife: 0.35, r: 24 });
     }
   });
 
@@ -7877,7 +7797,7 @@
   window.addEventListener('beforeunload', () => saveState(true));
 
   // Auto-detect new deployed version on Cloudflare/GitHub without closing the page
-  const GAME_VER = ((document.querySelector('meta[name="game-version"]') || {}).content || '').trim() || '2026-12-30-v121';
+  const GAME_VER = ((document.querySelector('meta[name="game-version"]') || {}).content || '').trim() || '2026-12-30-v122';
   let _updFound = false;
   async function checkGameVersion() {
     if (_updFound || !/^https?:/.test(location.protocol)) return;
